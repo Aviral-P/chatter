@@ -646,3 +646,13 @@ h1,h2,h3,.brand,.sidebar-intro h2,.welcome-panel h2,.auth-form-wrap h2,.modal-he
 .conversation-row:hover .avatar-cartoon,.friend-row:hover .avatar-cartoon{transform:rotate(-7deg) scale(1.07)}
 .message-line .avatar-cartoon{width:36px;height:36px}
 @media(max-width:650px){.message-line .avatar-cartoon{width:31px;height:31px}}
+
+
+/* Oye Sun! wordmark and desi adda identity */
+.brand{font-family:'Bungee','Nunito',sans-serif;font-size:17px;letter-spacing:0;color:var(--text)}
+.brand-mark{display:grid;place-items:center;background:#ffcf55!important;color:#24251f!important;font-size:19px;border:2px solid #24251f!important;border-radius:10px!important;box-shadow:3px 3px 0 #24251f!important}
+.topbar-tag{font-family:'Nunito',sans-serif;font-weight:1000;letter-spacing:.1px;color:var(--muted)}
+.sidebar-intro h2{font-family:'Bungee',sans-serif;font-size:15px;letter-spacing:0}
+.tabs button{font-family:'Nunito',sans-serif;font-weight:1000}
+.auth-art .brand,.mobile-brand{font-size:20px}
+.auth-art-copy h1{font-size:clamp(26px,3.7vw,44px)}
