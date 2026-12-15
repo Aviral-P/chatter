@@ -330,3 +330,64 @@ button{transition:background .18s,border-color .18s,color .18s,transform .18s}
  .messages-scroll{padding:18px 13px}
  .composer{min-height:54px}
 }
+
+
+/* Playful conversation details: bubbles, reactions, replies and composer */
+.messages-scroll{gap:22px}
+.message-line{align-items:flex-end}
+.message-content{max-width:min(78%,640px)}
+.message-meta{gap:8px;color:var(--subtle)}
+.message-meta>span:first-child{font-weight:700;color:var(--muted)}
+.message-meta time{font-size:9px}
+.message-with-menu{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:5px;row-gap:3px;max-width:100%}
+.message-line.mine .message-with-menu{justify-items:end}
+.message-with-menu>.bubble{grid-column:1;grid-row:1;position:relative;max-width:100%;min-width:0}
+.message-line.mine .message-with-menu>.bubble{justify-self:end}
+.message-with-menu>.message-actions{grid-column:2;grid-row:1;align-self:center;display:flex;align-items:center;gap:2px}
+.message-line.mine .message-with-menu>.message-actions{grid-column:1;grid-row:1;justify-self:start;transform:translateX(-100%);margin-left:-5px}
+.message-with-menu>.message-reactions{grid-column:1/-1;grid-row:2;justify-self:start;margin-top:2px;max-width:100%}
+.message-line.mine .message-with-menu>.message-reactions{justify-self:end}
+.message-actions .tiny-button{width:28px;height:28px;border-radius:10px}
+.message-reactions{gap:6px}
+.reaction-chip{min-height:27px;padding:3px 9px;border-radius:999px;box-shadow:0 2px 7px rgba(25,16,42,.04);transition:transform .15s,border-color .15s,background .15s}
+.reaction-chip:hover{transform:translateY(-2px)}
+.reaction-chip.selected{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 3px 10px color-mix(in srgb,var(--accent) 13%,transparent)}
+.reaction-chip span{font-size:14px}
+.reaction-chip small{font-weight:800;color:var(--text)}
+.reply-quote{border-left:3px solid var(--coral);background:color-mix(in srgb,var(--surface-2) 86%,transparent);padding:8px 10px;margin-bottom:8px;border-radius:8px}
+.reply-quote b{font-size:10px;color:var(--accent)}
+.reply-quote span{font-size:11px;line-height:1.4}
+.bubble-deleted{border-style:dashed!important;background:var(--surface-2)!important;color:var(--muted)!important;box-shadow:none!important}
+.message-media{border-radius:13px;box-shadow:0 5px 18px rgba(20,12,35,.12)}
+.message-audio{border-radius:999px;max-width:min(300px,65vw)}
+.reply-composer{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 auto 9px;max-width:940px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--border));border-left:3px solid var(--coral);border-radius:14px;background:var(--surface-2)}
+.reply-composer-icon{width:30px;height:30px;display:grid;place-items:center;flex:none;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+.reply-composer>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.reply-composer small{font-size:8px;letter-spacing:1.2px;font-weight:800;color:var(--accent)}
+.reply-composer b{font-size:11px;color:var(--text);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attachment-chip{border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text)}
+.composer{gap:7px;padding:7px 8px 7px 10px;border-radius:20px;min-height:62px}
+.composer .attach-button{width:38px;height:38px;flex:none;border-radius:13px;background:transparent}
+.composer .attach-button:hover{background:var(--accent-soft)}
+.composer input:not([type="file"]){font-size:13px;padding:10px 8px}
+.composer input::placeholder{color:var(--subtle)}
+.composer .send-button{width:42px;height:42px;flex:none;border-radius:15px;display:flex;align-items:center;justify-content:center}
+.composer .send-button:disabled{filter:grayscale(.3);opacity:.45}
+.composer-hint{max-width:940px;margin-top:8px;text-align:right;padding-right:5px}
+@media(hover:none){
+ .message-actions{opacity:1}
+ .message-actions .tiny-button{width:30px;height:30px}
+}
+@media(max-width:650px){
+ .messages-scroll{gap:18px}
+ .message-content{max-width:88%}
+ .message-line .message-content{max-width:min(86vw,620px)}
+ .message-with-menu{column-gap:2px}
+ .message-line.mine .message-with-menu>.message-actions{transform:translateX(-100%);margin-left:-2px}
+ .message-actions .tiny-button{width:28px;height:28px}
+ .reply-composer{padding:9px 10px}
+ .composer{min-height:56px;border-radius:17px}
+ .composer .attach-button{width:34px;height:36px}
+ .composer .send-button{width:39px;height:39px}
+ .composer-hint{text-align:center}
+}
