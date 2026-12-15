@@ -520,6 +520,11 @@ export default function App() {
         }
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `conversation_id=eq.${active.id}` }, () => { void refreshReadReceipts(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversation_disappearing_settings", filter: `conversation_id=eq.${active.id}` }, payload => {
+        const nextMode = (payload.new as { mode?: string } | undefined)?.mode;
+        setDisappearingMode(nextMode === "immediate" || nextMode === "12h" ? nextMode : "off");
+        viewedMessageIdsRef.current.clear();
+      })
       .on("broadcast", { event: "read_receipt" }, () => { void refreshReadReceipts(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => { void loadMessages(active.id); })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_pins", filter: `conversation_id=eq.${active.id}` }, () => { void loadPinnedMessages(active.id); })
