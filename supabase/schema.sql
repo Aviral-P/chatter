@@ -49,6 +49,7 @@ create table if not exists public.messages (
   deleted_for_everyone boolean not null default false,
   reply_to_id uuid references public.messages(id) on delete set null,
   edited_at timestamptz,
+  forwarded_from uuid references public.messages(id) on delete set null,
   created_at timestamptz not null default now(),
   check(content is not null or media_url is not null or deleted_for_everyone)
 );
