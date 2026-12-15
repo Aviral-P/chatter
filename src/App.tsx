@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
-  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square, Pin, Forward
+  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square, Pin, Forward, Sun, Moon
 } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
@@ -114,6 +114,7 @@ function SetupScreen() {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<"light" | "dark">(() => { try { return localStorage.getItem("chatter-theme") === "light" ? "light" : "dark"; } catch { return "dark"; } });
   const [sessionReady, setSessionReady] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -175,6 +176,11 @@ export default function App() {
   const messagesScrollRef = useRef<HTMLDivElement>(null);
   const preserveScrollHeightRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("chatter-theme", theme); } catch { /* storage may be unavailable */ }
+  }, [theme]);
+
   const db = supabase;
   const messageSearchResults = useMemo(() => {
     const query = messageSearchQuery.trim().toLocaleLowerCase();
@@ -911,6 +917,7 @@ export default function App() {
       <div className="brand"><span className="brand-mark">✳</span><span>chatter</span></div>
       <div className="topbar-tag">your circle, connected</div>
       <div className="topbar-actions">
+        <button className="theme-toggle" type="button" onClick={() => setTheme(value => value === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === "dark" ? "Light" : "Dark"}</span></button>
         <button className="button secondary desktop" onClick={() => setGroupOpen(true)}><Plus size={16} /> New group</button>
         <button className="profile-chip" onClick={() => setProfileOpen(true)}><Avatar profile={profile} size="sm" /><span>{profile.display_name}</span><ChevronDown size={14} /></button>
       </div>
