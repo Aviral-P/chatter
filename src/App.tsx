@@ -29,8 +29,34 @@ const lastSeenLabel = (value?: string | null) => {
 
 function Avatar({ profile, size = "md", online = false }: { profile?: Partial<Profile> | null; size?: "sm" | "md" | "lg"; online?: boolean }) {
   const cls = size === "sm" ? "avatar avatar-sm" : size === "lg" ? "avatar avatar-lg" : "avatar";
-  return <span className={`${cls} avatar-wrap`}>
-    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : initials(profile?.display_name || profile?.username)}
+  const label = profile?.display_name || profile?.username || "?";
+  const seed = [...label].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const palettes = [
+    { bg: "#ff765e", face: "#ffd2a1", hair: "#3a2930", detail: "#087f78" },
+    { bg: "#65dfbd", face: "#9b5d3e", hair: "#25251f", detail: "#ffcf55" },
+    { bg: "#ffd34f", face: "#f3b98e", hair: "#6a3c2d", detail: "#e878a2" },
+    { bg: "#e878a2", face: "#f1c6a5", hair: "#46304f", detail: "#65dfbd" },
+    { bg: "#80b8ef", face: "#b97855", hair: "#29251f", detail: "#ff765e" },
+    { bg: "#b7a0f5", face: "#f1c49a", hair: "#69432f", detail: "#ffd34f" }
+  ];
+  const palette = palettes[seed % palettes.length];
+  const style = seed % 4;
+  return <span className={`${cls} avatar-wrap ${profile?.avatar_url ? "avatar-photo" : "avatar-cartoon"}`}>
+    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : <svg viewBox="0 0 64 64" role="img" aria-label={`${label} avatar`} className={`cartoon-face face-${style}`}>
+      <rect width="64" height="64" rx="13" fill={palette.bg} />
+      {style === 0 && <path d="M10 31Q5 5 29 10Q52 2 56 28L51 23Q43 13 31 19Q18 12 10 31Z" fill={palette.hair} />}
+      {style === 1 && <path d="M9 29Q5 8 24 11L29 5L36 12Q56 5 56 31L48 24Q31 15 15 27Z" fill={palette.hair} />}
+      {style === 2 && <path d="M8 30Q5 7 25 9Q48 3 56 28L48 22L42 12L35 23L25 13L15 27Z" fill={palette.hair} />}
+      {style === 3 && <path d="M8 28Q7 7 30 8Q53 6 56 29L49 20Q31 13 14 25Z" fill={palette.hair} />}
+      <ellipse cx="32" cy="37" rx="20" ry="22" fill={palette.face} stroke="#24251f" strokeWidth="2" />
+      <path d="M12 29Q10 9 30 10Q49 7 54 28Q43 18 31 20Q19 17 12 29Z" fill={palette.hair} />
+      {style === 1 ? <><circle cx="23" cy="36" r="5" fill="#fff"/><circle cx="41" cy="36" r="5" fill="#fff"/><circle cx="24" cy="37" r="2.5" fill="#24251f"/><circle cx="40" cy="37" r="2.5" fill="#24251f"/></> : <><ellipse cx="23" cy="36" rx="2.7" ry="3.5" fill="#24251f"/><ellipse cx="41" cy="36" rx="2.7" ry="3.5" fill="#24251f"/></>}
+      <circle cx="16" cy="43" r="4" fill="#f28a82" opacity=".65"/><circle cx="48" cy="43" r="4" fill="#f28a82" opacity=".65"/>
+      {style === 2 ? <path d="M24 47Q32 41 40 47Q32 57 24 47Z" fill="#b94748" stroke="#24251f" strokeWidth="1.5"/> : <path d="M25 47Q32 53 39 47" fill="none" stroke="#24251f" strokeWidth="2.5" strokeLinecap="round"/>}
+      {style === 3 && <><path d="M12 34H27M37 34H52" stroke={palette.detail} strokeWidth="3" strokeLinecap="round"/><path d="M27 34H37" stroke={palette.detail} strokeWidth="2"/></>}
+      {style === 0 && <path d="M30 7Q25 1 22 5M34 7Q39 0 43 5" stroke={palette.detail} strokeWidth="3" strokeLinecap="round"/>}
+      {style === 1 && <path d="M26 18Q32 11 38 18" fill="none" stroke={palette.detail} strokeWidth="3" strokeLinecap="round"/>}
+    </svg>}
     {online && <i className="online-dot" />}
   </span>;
 }
