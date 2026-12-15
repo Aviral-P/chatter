@@ -107,7 +107,7 @@ function AuthScreen() {
     </section>
     <section className="auth-form-side">
       <div className="auth-form-wrap">
-        <div className="brand mobile-brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
+        <div className="brand mobile-brand"><img className="brand-mark-art" src="/oye-sun-mark.svg" alt="" /><span>Oye Sun!</span></div>
         <span className="eyebrow">AA GAYE? OYE SUN!</span>
         <h2>{mode === "login" ? "Wapas aa gaye?" : "Apna account banao"}</h2>
         <p className="subtext">{mode === "login" ? "Tumhare log aur gappe miss kar rahe the." : "Apne gang se judne mein bas ek minute."}</p>
@@ -130,7 +130,7 @@ function AuthScreen() {
 
 function SetupScreen() {
   return <div className="setup-screen"><div className="setup-card">
-    <div className="brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
+    <div className="brand"><img className="brand-mark-art" src="/oye-sun-mark.svg" alt="" /><span>Oye Sun!</span></div>
     <span className="eyebrow">ONE-TIME SETUP</span><h2>Connect your Supabase project</h2>
     <p className="subtext">The app source is ready. Connect a Supabase project to enable accounts, persistent chat history, realtime messaging and media storage.</p>
     <ol className="setup-list"><li>Create a Supabase project.</li><li>Run <code>supabase/schema.sql</code> in the Supabase SQL Editor.</li><li>Copy <code>.env.example</code> to <code>.env</code> and add your Project URL and anon key.</li><li>Enable Realtime for the <code>messages</code> table in Database → Replication.</li><li>Set your Vercel URL in Supabase Auth → URL Configuration.</li></ol>
@@ -940,7 +940,7 @@ export default function App() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <div className="brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
+      <div className="brand"><img className="brand-mark-art" src="/oye-sun-mark.svg" alt="" /><span>Oye Sun!</span></div>
       <div className="topbar-tag">Apne log. Apni baatein.</div>
       <div className="topbar-actions">
         <button className="theme-toggle" type="button" onClick={() => setTheme(value => value === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === "dark" ? "Light" : "Dark"}</span></button>
