@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
-  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff
+  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply
 } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
@@ -138,6 +138,7 @@ export default function App() {
   const [groupAddMembers, setGroupAddMembers] = useState<string[]>([]);
   const [groupEditName, setGroupEditName] = useState("");
   const [menuMessage, setMenuMessage] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [friendOpen, setFriendOpen] = useState(false);
   const [friendSearch, setFriendSearch] = useState("");
   const [profileName, setProfileName] = useState("");
@@ -360,7 +361,7 @@ export default function App() {
   const conversationTitle = (c: Conversation) => c.type === "group" ? c.name || "Untitled group" : otherPerson(c)?.display_name || "Direct message";
 
   async function openConversation(c: Conversation) {
-    setActive(c); setMobileChat(true); setMenuMessage(null);
+    setActive(c); setMobileChat(true); setMenuMessage(null); setReplyTo(null);
     await requireSupabase().from("conversation_members").update({ last_read_at: new Date().toISOString() })
       .eq("conversation_id", c.id).eq("user_id", userId);
   }
@@ -561,11 +562,11 @@ export default function App() {
         media_type = file.type;
       }
       const { error } = await requireSupabase().from("messages").insert({
-        conversation_id: active.id, sender_id: userId, content: composer.trim() || null, media_url, media_type
+        conversation_id: active.id, sender_id: userId, content: composer.trim() || null, media_url, media_type, reply_to_id: replyTo?.id || null
       });
       if (error) throw error;
       sendTyping(false);
-      setComposer(""); setFile(null); if (fileRef.current) fileRef.current.value = "";
+      setComposer(""); setReplyTo(null); setFile(null); if (fileRef.current) fileRef.current.value = "";
       await loadMessages(active.id); await loadConversations();
     } catch (e) { notify(e instanceof Error ? e.message : "Message could not be sent."); }
     finally { setBusy(false); }
@@ -661,6 +662,7 @@ export default function App() {
                   <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
                   <div className="message-with-menu">
                     <div className={`bubble ${mine ? "mine" : ""}`}>
+                      {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
                       {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
                         {m.media_url && (m.media_type?.startsWith("video/") ? <video controls src={m.media_url} className="message-media" /> : <a href={m.media_url} target="_blank" rel="noreferrer"><img src={m.media_url} className="message-media" alt="Shared media" /></a>)}
                         {m.content && <p>{m.content}</p>}
@@ -669,6 +671,7 @@ export default function App() {
                     <div className="message-actions">
                       <button className="icon-button tiny-button" onClick={() => setMenuMessage(menuMessage === m.id ? null : m.id)}><MoreHorizontal size={15} /></button>
                       {menuMessage === m.id && <div className="message-menu">
+                        <button onClick={() => { setReplyTo(m); setMenuMessage(null); }}><Reply size={14} /> Reply</button>
                         <button onClick={() => deleteForMe(m)}><Trash2 size={14} /> Delete for me</button>
                         {mine && <button className="danger" onClick={() => deleteForEveryone(m)}><X size={14} /> Delete for everyone</button>}
                       </div>}
@@ -680,6 +683,7 @@ export default function App() {
             <div ref={bottomRef} />
           </div>
           <form className="composer-wrap" onSubmit={sendMessage}>
+            {replyTo && <div className="reply-composer"><div><b>Replying to {replyTo.sender_id === userId ? "yourself" : replyTo.sender?.display_name || "message"}</b><span>{replyTo.deleted_for_everyone ? "This message was deleted" : replyTo.content || (replyTo.media_url ? "Attachment" : "Message")}</span></div><button type="button" className="icon-button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={16} /></button></div>}
             {file && <div className="attachment-chip"><Paperclip size={14} />{file.name}<button type="button" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={14} /></button></div>}
             <div className="composer">
               <button type="button" className="attach-button" title="Attach photo or video" onClick={() => fileRef.current?.click()}><Paperclip size={19} /></button>
