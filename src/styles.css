@@ -44,3 +44,6 @@
 
 /* Message reactions */
 .message-reactions{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.reaction-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid var(--border,rgba(128,128,128,.25));border-radius:999px;background:var(--surface-2,rgba(128,128,128,.12));cursor:pointer}.reaction-chip.selected{border-color:var(--accent,#8b7cff);background:rgba(139,124,255,.16)}.reaction-chip span{font-size:14px}.reaction-chip small{font-size:10px;color:var(--muted,#8b91a5)}.reaction-picker{position:absolute;z-index:5;right:26px;bottom:24px;display:flex;gap:3px;padding:6px;background:var(--panel,#20283a);border:1px solid var(--border,rgba(128,128,128,.25));border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22)}.reaction-picker button{border:0;background:transparent;border-radius:7px;padding:5px;font-size:18px;cursor:pointer}.reaction-picker button:hover{background:rgba(128,128,128,.18)}.message-with-menu{position:relative}
+
+/* Keep the active message toolbar and its emoji tray above adjacent panels. */
+.message-actions:hover,.message-actions:focus-within{position:relative;z-index:30;opacity:1}.reaction-picker{z-index:31;}
