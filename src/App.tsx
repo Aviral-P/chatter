@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
-  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply
+  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil
 } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
@@ -141,6 +141,8 @@ export default function App() {
   const [groupEditName, setGroupEditName] = useState("");
   const [menuMessage, setMenuMessage] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
   const [messageReactions, setMessageReactions] = useState<Record<string, MessageReaction[]>>({});
   const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [friendOpen, setFriendOpen] = useState(false);
@@ -593,6 +595,42 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  function beginEdit(message: Message) {
+    if (message.sender_id !== userId || message.deleted_for_everyone || !message.content) return;
+    setEditingMessageId(message.id);
+    setEditDraft(message.content);
+    setMenuMessage(null);
+    setReplyTo(null);
+  }
+
+  function cancelEdit() {
+    setEditingMessageId(null);
+    setEditDraft("");
+  }
+
+  async function saveEdit(message: Message) {
+    const content = editDraft.trim();
+    if (!content) { notify("A message cannot be empty."); return; }
+    if (content === message.content) { cancelEdit(); return; }
+    setBusy(true);
+    try {
+      const { data, error } = await requireSupabase().from("messages")
+        .update({ content, edited_at: new Date().toISOString() })
+        .eq("id", message.id).eq("sender_id", userId).eq("deleted_for_everyone", false)
+        .select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("This message can no longer be edited.");
+      cancelEdit();
+      await loadMessages(message.conversation_id);
+      await loadConversations();
+      notify("Message edited.");
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Could not edit message.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function toggleReaction(message: Message, emoji: string) {
     if (!userId) return;
     const current = (messageReactions[message.id] || []).find(item => item.emoji === emoji);
@@ -693,13 +731,21 @@ export default function App() {
               return <div className={`message-line ${mine ? "mine" : ""}`} key={m.id}>
                 {!mine && <Avatar profile={m.sender} size="sm" />}
                 <div className="message-content">
-                  <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
+                  <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{m.edited_at && <span className="message-edited"> · Edited</span>}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
                   <div className="message-with-menu">
                     <div className={`bubble ${mine ? "mine" : ""}`}>
-                      {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
-                      {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
-                        {m.media_url && (m.media_type?.startsWith("video/") ? <video controls src={m.media_url} className="message-media" /> : <a href={m.media_url} target="_blank" rel="noreferrer"><img src={m.media_url} className="message-media" alt="Shared media" /></a>)}
-                        {m.content && <p>{m.content}</p>}
+                      {editingMessageId === m.id ? <div className="message-edit-form">
+                        <textarea className="message-edit-input" value={editDraft} onChange={e => setEditDraft(e.target.value)} rows={3} autoFocus aria-label="Edit message" />
+                        <div className="message-edit-actions">
+                          <button type="button" className="button secondary small" onClick={cancelEdit} disabled={busy}>Cancel</button>
+                          <button type="button" className="button primary small" onClick={() => void saveEdit(m)} disabled={busy || !editDraft.trim()}>{busy ? "Saving…" : "Save"}</button>
+                        </div>
+                      </div> : <>
+                        {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
+                        {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
+                          {m.media_url && (m.media_type?.startsWith("video/") ? <video controls src={m.media_url} className="message-media" /> : <a href={m.media_url} target="_blank" rel="noreferrer"><img src={m.media_url} className="message-media" alt="Shared media" /></a>)}
+                          {m.content && <p>{m.content}</p>}
+                        </>}
                       </>}
                     </div>
                     <div className="message-actions">
@@ -708,6 +754,7 @@ export default function App() {
                       {reactionPickerFor === m.id && <div className="reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => void toggleReaction(m, emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}</div>}
                       {menuMessage === m.id && <div className="message-menu">
                         <button onClick={() => { setReplyTo(m); setMenuMessage(null); }}><Reply size={14} /> Reply</button>
+                        {mine && !!m.content && !m.deleted_for_everyone && <button onClick={() => beginEdit(m)}><Pencil size={14} /> Edit message</button>}
                         <button onClick={() => deleteForMe(m)}><Trash2 size={14} /> Delete for me</button>
                         {mine && <button className="danger" onClick={() => deleteForEveryone(m)}><X size={14} /> Delete for everyone</button>}
                       </div>}
