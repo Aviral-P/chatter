@@ -60,6 +60,15 @@ create table if not exists public.message_hidden (
   primary key(message_id,user_id)
 );
 
+create table if not exists public.message_reactions (
+  message_id uuid not null references public.messages(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  emoji text not null check (emoji in ('❤️','😂','😮','😢','👍','🔥','🎉','🙏')),
+  created_at timestamptz not null default now(),
+  primary key(message_id,user_id)
+);
+create index if not exists message_reactions_message_idx on public.message_reactions(message_id);
+
 create or replace function public.is_conversation_member(cid uuid)
 returns boolean language sql stable security definer set search_path=public
 as $$ select exists(select 1 from public.conversation_members where conversation_id=cid and user_id=auth.uid()) $$;
@@ -116,6 +125,7 @@ alter table public.conversations enable row level security;
 alter table public.conversation_members enable row level security;
 alter table public.messages enable row level security;
 alter table public.message_hidden enable row level security;
+alter table public.message_reactions enable row level security;
 
 create policy "profiles visible to signed in users" on public.profiles for select to authenticated using(true);
 create policy "users insert own profile" on public.profiles for insert to authenticated with check(id=auth.uid());
@@ -145,6 +155,22 @@ create policy "sender deletes for everyone" on public.messages for update to aut
 create policy "users read own hidden messages" on public.message_hidden for select to authenticated using(user_id=auth.uid());
 create policy "users hide messages for self" on public.message_hidden for insert to authenticated
   with check(user_id=auth.uid() and exists(select 1 from public.messages m where m.id=message_id and public.is_conversation_member(m.conversation_id)));
+
+create policy "conversation members read message reactions" on public.message_reactions
+  for select to authenticated using (exists(select 1 from public.messages m where m.id=message_id and public.is_conversation_member(m.conversation_id)));
+create policy "members add own message reactions" on public.message_reactions
+  for insert to authenticated with check (user_id=auth.uid() and exists(select 1 from public.messages m where m.id=message_id and public.is_conversation_member(m.conversation_id)));
+create policy "users update own message reactions" on public.message_reactions
+  for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid() and exists(select 1 from public.messages m where m.id=message_id and public.is_conversation_member(m.conversation_id)));
+create policy "users remove own message reactions" on public.message_reactions
+  for delete to authenticated using (user_id=auth.uid());
+grant select, insert, update, delete on public.message_reactions to authenticated;
+
+do $ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_reactions') then
+    alter publication supabase_realtime add table public.message_reactions;
+  end if;
+end $;
 
 grant execute on function public.search_profiles(text) to authenticated;
 grant execute on function public.get_or_create_dm(uuid) to authenticated;
