@@ -293,6 +293,20 @@ export default function App() {
     setConversations(list);
   }, [userId, notify]);
 
+  const refreshUnreadCounts = useCallback(async () => {
+    if (!userId) return;
+    const { data, error } = await requireSupabase().rpc("get_unread_message_counts");
+    if (error) { notify(error.message); return; }
+    setUnreadCounts(Object.fromEntries((data || []).map((row: { conversation_id: string; unread_count: number | string }) => [row.conversation_id, Number(row.unread_count)])));
+  }, [userId, notify]);
+
+  useEffect(() => {
+    if (!userId) return;
+    void refreshUnreadCounts();
+    const interval = window.setInterval(() => { void refreshUnreadCounts(); }, 10000);
+    return () => window.clearInterval(interval);
+  }, [userId, refreshUnreadCounts]);
+
   const loadPinnedMessages = useCallback(async (conversationId: string) => {
     const { data, error } = await requireSupabase().from("message_pins")
       .select("message_id").eq("conversation_id", conversationId).order("created_at", { ascending: false });
