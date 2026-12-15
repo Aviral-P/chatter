@@ -9,6 +9,8 @@ import type { Conversation, Friendship, Message, Profile } from "./types";
 
 type Tab = "chats" | "friends" | "requests";
 type GroupMember = { user_id: string; display_name: string; username: string; avatar_url: string | null; role: "admin" | "member"; joined_at: string };
+type MessageReaction = { emoji: string; user_ids: string[] };
+const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "👍", "🔥", "🎉", "🙏"];
 const initials = (s?: string | null) => (s || "?").trim().split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase();
 const time = (s?: string) => s ? new Date(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
 const dateLabel = (s: string) => {
@@ -139,6 +141,8 @@ export default function App() {
   const [groupEditName, setGroupEditName] = useState("");
   const [menuMessage, setMenuMessage] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [messageReactions, setMessageReactions] = useState<Record<string, MessageReaction[]>>({});
+  const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [friendOpen, setFriendOpen] = useState(false);
   const [friendSearch, setFriendSearch] = useState("");
   const [profileName, setProfileName] = useState("");
@@ -243,7 +247,21 @@ export default function App() {
     if (error) { notify(error.message); return; }
     const hidden = await requireSupabase().from("message_hidden").select("message_id").eq("user_id", userId);
     const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
-    setMessages(((data || []) as Message[]).filter(m => !hiddenIds.has(m.id)));
+    const visibleMessages = ((data || []) as Message[]).filter(m => !hiddenIds.has(m.id));
+    setMessages(visibleMessages);
+    const messageIds = visibleMessages.map(m => m.id);
+    if (!messageIds.length) { setMessageReactions({}); return; }
+    const { data: reactionRows, error: reactionError } = await requireSupabase().from("message_reactions").select("message_id,user_id,emoji").in("message_id", messageIds);
+    if (reactionError) { notify(reactionError.message); return; }
+    const grouped: Record<string, MessageReaction[]> = {};
+    (reactionRows || []).forEach((row: { message_id: string; user_id: string; emoji: string }) => {
+      const list = grouped[row.message_id] || [];
+      let item = list.find(reaction => reaction.emoji === row.emoji);
+      if (!item) { item = { emoji: row.emoji, user_ids: [] }; list.push(item); }
+      item.user_ids.push(row.user_id);
+      grouped[row.message_id] = list;
+    });
+    setMessageReactions(grouped);
   }, [userId, notify]);
 
   useEffect(() => {
@@ -323,6 +341,7 @@ export default function App() {
         }
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `conversation_id=eq.${active.id}` }, () => { void refreshReadReceipts(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => { void loadMessages(active.id); })
       .on("postgres_changes", {
         event: "*", schema: "public", table: "messages",
         filter: `conversation_id=eq.${active.id}`
@@ -343,6 +362,8 @@ export default function App() {
       typingRemoteTimersRef.current = {};
       setTypingUsers({});
       setMemberReadAt([]);
+      setReactionPickerFor(null);
+      setMessageReactions({});
       if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
       void client.removeChannel(channel);
     };
@@ -572,6 +593,19 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  async function toggleReaction(message: Message, emoji: string) {
+    if (!userId) return;
+    const current = (messageReactions[message.id] || []).find(item => item.emoji === emoji);
+    const alreadyReacted = !!current?.user_ids.includes(userId);
+    const client = requireSupabase();
+    const result = alreadyReacted
+      ? await client.from("message_reactions").delete().eq("message_id", message.id).eq("user_id", userId)
+      : await client.from("message_reactions").upsert({ message_id: message.id, user_id: userId, emoji }, { onConflict: "message_id,user_id" });
+    if (result.error) { notify(result.error.message); return; }
+    setReactionPickerFor(null);
+    await loadMessages(message.conversation_id);
+  }
+
   async function deleteForMe(m: Message) {
     const { error } = await requireSupabase().from("message_hidden").insert({ message_id: m.id, user_id: userId });
     if (error) notify(error.message); else { setMessages(prev => prev.filter(x => x.id !== m.id)); setMenuMessage(null); }
@@ -669,13 +703,16 @@ export default function App() {
                       </>}
                     </div>
                     <div className="message-actions">
+                      <button className="icon-button tiny-button" title="Add reaction" onClick={() => { setReactionPickerFor(reactionPickerFor === m.id ? null : m.id); setMenuMessage(null); }}><Smile size={15} /></button>
                       <button className="icon-button tiny-button" onClick={() => setMenuMessage(menuMessage === m.id ? null : m.id)}><MoreHorizontal size={15} /></button>
+                      {reactionPickerFor === m.id && <div className="reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => void toggleReaction(m, emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}</div>}
                       {menuMessage === m.id && <div className="message-menu">
                         <button onClick={() => { setReplyTo(m); setMenuMessage(null); }}><Reply size={14} /> Reply</button>
                         <button onClick={() => deleteForMe(m)}><Trash2 size={14} /> Delete for me</button>
                         {mine && <button className="danger" onClick={() => deleteForEveryone(m)}><X size={14} /> Delete for everyone</button>}
                       </div>}
                     </div>
+                    {!!messageReactions[m.id]?.length && <div className="message-reactions">{messageReactions[m.id].map(reaction => <button type="button" key={reaction.emoji} className={reaction.user_ids.includes(userId || "") ? "reaction-chip selected" : "reaction-chip"} onClick={() => void toggleReaction(m, reaction.emoji)} title={reaction.user_ids.length + " reaction(s)"}><span>{reaction.emoji}</span><small>{reaction.user_ids.length}</small></button>)}</div>}
                   </div>
                 </div>
               </div>;
