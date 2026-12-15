@@ -219,14 +219,36 @@ export default function App() {
   useEffect(() => { if (userId) loadProfile(userId); else setProfile(null); }, [userId, loadProfile]);
   useEffect(() => {
     if (!userId) return;
-    loadFriends(); loadConversations();
+    loadFriends();
+    loadConversations();
     const client = requireSupabase();
-    const channel = client.channel(`user-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, () => loadFriends())
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => { loadConversations(); if (active) loadMessages(active.id); })
+    const channel = client.channel(`user-updates-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, () => { loadFriends(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversation_members", filter: `user_id=eq.${userId}` }, () => { loadConversations(); })
       .subscribe();
-    return () => { client.removeChannel(channel); };
-  }, [userId, loadFriends, loadConversations, loadMessages, active]);
+    return () => { void client.removeChannel(channel); };
+  }, [userId, loadFriends, loadConversations]);
+
+  useEffect(() => {
+    if (!userId || !active?.id) return;
+    const client = requireSupabase();
+    const channel = client.channel(`conversation-${active.id}`)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "messages",
+        filter: `conversation_id=eq.${active.id}`
+      }, () => {
+        void loadMessages(active.id);
+        void loadConversations();
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void loadMessages(active.id);
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          notify("Live updates disconnected. Reconnecting…");
+        }
+      });
+    return () => { void client.removeChannel(channel); };
+  }, [userId, active?.id, loadMessages, loadConversations, notify]);
 
   useEffect(() => { if (active) loadMessages(active.id); }, [active?.id, loadMessages]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
@@ -273,24 +295,32 @@ export default function App() {
   }
 
   async function createGroup(e: FormEvent) {
-    e.preventDefault(); if (!groupName.trim()) return;
+    e.preventDefault();
+    const name = groupName.trim();
+    if (!name) { notify("Enter a group name."); return; }
+    if (!userId) { notify("Please sign in again to create a group."); return; }
     setBusy(true);
     try {
-      const { data: c, error } = await requireSupabase().from("conversations")
-        .insert({ type: "group", name: groupName.trim(), created_by: userId }).select("*").single();
+      const { data: conversationId, error } = await requireSupabase().rpc("create_group", {
+        p_name: name,
+        p_member_ids: groupMembers
+      });
       if (error) throw error;
-      const { error: ownerError } = await requireSupabase().from("conversation_members")
-        .insert({ conversation_id: c.id, user_id: userId, role: "admin" });
-      if (ownerError) throw ownerError;
-      if (groupMembers.length) {
-        const memberRows = groupMembers.map(id => ({ conversation_id: c.id, user_id: id, role: "member" }));
-        const { error: memberError } = await requireSupabase().from("conversation_members").insert(memberRows);
-        if (memberError) throw memberError;
-      }
-      setGroupOpen(false); setGroupName(""); setGroupMembers([]); await loadConversations();
-      setActive(c as Conversation); setMobileChat(true); notify("Group created.");
-    } catch (e) { notify(e instanceof Error ? e.message : "Could not create group."); }
-    finally { setBusy(false); }
+      const { data: created, error: fetchError } = await requireSupabase()
+        .from("conversations").select("*").eq("id", conversationId).single();
+      if (fetchError) throw fetchError;
+      setGroupOpen(false);
+      setGroupName("");
+      setGroupMembers([]);
+      await loadConversations();
+      setActive(created as Conversation);
+      setMobileChat(true);
+      notify("Group created successfully.");
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Could not create group. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function sendMessage(e?: FormEvent) {
