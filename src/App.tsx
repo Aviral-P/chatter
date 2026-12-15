@@ -118,10 +118,10 @@ function AuthScreen() {
           </>}
           <label>Email<input name="email" type="email" className="input" placeholder="you@example.com" autoComplete="email" required /></label>
           <label>Password<div className="password-field"><input name="password" type={passwordVisible ? "text" : "password"} className="input" minLength={6} placeholder="At least 6 characters" autoComplete={mode === "login" ? "current-password" : "new-password"} required /><button className="password-toggle" type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(v => !v)}>{passwordVisible ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
-          <button className="button primary full" disabled={busy}>{busy ? <Loader2 className="spin" size={17} /> : null}{mode === "login" ? "Sign in" : "Create account"}</button>
+          <button className="button primary full" disabled={busy}>{busy ? <Loader2 className="spin" size={17} /> : null}{mode === "login" ? "Andar aao" : "Account banao"}</button>
         </form>
         {error && <p className="error-text">{error}</p>}{notice && <p className="success-text">{notice}</p>}
-        <p className="auth-switch">{mode === "login" ? "Pehli baar aaye ho?" : "Pehle se account hai?"} <button onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); setNotice(""); setPasswordVisible(false); }}>{mode === "login" ? "Create an account" : "Sign in"}</button></p>
+        <p className="auth-switch">{mode === "login" ? "Pehli baar aaye ho?" : "Pehle se account hai?"} <button onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); setNotice(""); setPasswordVisible(false); }}>{mode === "login" ? "Account banao" : "Andar aao"}</button></p>
         <p className="tiny muted center">By continuing, you agree to be kind to your people. 💜</p>
       </div>
     </section>
@@ -950,7 +950,7 @@ export default function App() {
     </header>
     <div className="workspace">
       <aside className={`sidebar ${mobileChat ? "mobile-hidden" : ""} ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
-        <div className="sidebar-intro"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Your space<span>✳</span></h2><p>Gappe, apne log aur full time bakchodi.</p></div><button type="button" className="sidebar-add" onClick={() => setFriendOpen(true)} aria-label="Apne log dhoondo" title="Apne log dhoondo"><UserPlus size={17} /></button></div>
+        <div className="sidebar-intro"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Apna adda<span>✳</span></h2><p>Gappe, apne log aur full time bakchodi.</p></div><button type="button" className="sidebar-add" onClick={() => setFriendOpen(true)} aria-label="Apne log dhoondo" title="Apne log dhoondo"><UserPlus size={17} /></button></div>
         <div className="search-wrap"><Search size={17} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Kisko dhoondhna hai?…" /></div>
         <nav className="tabs">
           <button className={tab === "chats" ? "selected" : ""} onClick={() => setTab("chats")}><MessageCircle size={16} /> Gappe</button>
@@ -1119,7 +1119,7 @@ export default function App() {
         <label>Group name<input className="input" value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="The weekend crew" required /></label>
         <label>Add friends <span className="muted">(optional)</span></label>
         <div className="member-picker">{friends.map(p => <label className="member-option" key={p.id}><input type="checkbox" checked={groupMembers.includes(p.id)} onChange={e => setGroupMembers(prev => e.target.checked ? [...prev, p.id] : prev.filter(id => id !== p.id))} /><Avatar profile={p} size="sm" /><span>{p.display_name}</span></label>)}</div>
-        <button className="button primary full" disabled={busy}>{busy ? "Creating…" : "Create group"}</button>
+        <button className="button primary full" disabled={busy}>{busy ? "Creating…" : "Adda banao"}</button>
       </form>
     </Modal>}
 
