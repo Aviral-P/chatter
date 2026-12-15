@@ -152,6 +152,7 @@ export default function App() {
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [disappearingMode, setDisappearingMode] = useState<"immediate" | "12h">("immediate");
+  const [disappearingReady, setDisappearingReady] = useState(false);
   const viewedMessageIdsRef = useRef<Set<string>>(new Set());
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -485,12 +486,18 @@ export default function App() {
   useEffect(() => {
     viewedMessageIdsRef.current.clear();
     setDisappearingMode("immediate");
+    setDisappearingReady(false);
     if (!userId || !active?.id) return;
     let cancelled = false;
     void requireSupabase().from("conversation_disappearing_settings").select("mode").eq("conversation_id", active.id).maybeSingle()
-      .then(({ data, error }) => { if (!cancelled && !error) setDisappearingMode(data?.mode === "12h" ? "12h" : "immediate"); });
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) notify(error.message);
+        setDisappearingMode(data?.mode === "12h" ? "12h" : "immediate");
+        setDisappearingReady(true);
+      });
     return () => { cancelled = true; };
-  }, [userId, active?.id]);
+  }, [userId, active?.id, notify]);
 
   useEffect(() => {
     if (!userId || !active?.id) return;
@@ -577,7 +584,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, [active?.id, userId, latestVisibleMessageId, notify]);
   useEffect(() => {
-    if (!userId || !active?.id || !messages.length) return;
+    if (!userId || !active?.id || !disappearingReady || !messages.length) return;
     const root = messagesScrollRef.current;
     if (!root) return;
     const observer = new IntersectionObserver(entries => {
@@ -601,7 +608,7 @@ export default function App() {
       if (element) { element.dataset.messageId = message.id; observer.observe(element); }
     });
     return () => observer.disconnect();
-  }, [messages, userId, active?.id, disappearingMode, notify]);
+  }, [messages, userId, active?.id, disappearingMode, disappearingReady, notify]);
 
   async function updateDisappearingMode(mode: "immediate" | "12h") {
     if (!active || mode === disappearingMode) return;
