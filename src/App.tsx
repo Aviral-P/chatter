@@ -96,8 +96,8 @@ function AuthScreen() {
 
   return <div className="auth-layout">
     <section className="auth-art">
-      <div className="brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
-      <div className="auth-art-copy">
+      <div className="brand"><img className="brand-mark-art" src="/oye-sun-mark.svg" alt="" /><span>Oye Sun!</span></div>
+      <div className="auth-art-copy"><img className="auth-mascot" src="/oye-sun-mascot.svg" alt="Oye Sun mascot waving hello" />
         <span className="eyebrow">DOSTI KA DIGITAL ADDA ✦</span>
         <h1>Apne log.<br /><em>Apni baatein.</em></h1>
         <p>Memes bhejo. Gossip karo. Apne gang ke saath connected raho.</p>
@@ -109,8 +109,8 @@ function AuthScreen() {
       <div className="auth-form-wrap">
         <div className="brand mobile-brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
         <span className="eyebrow">AA GAYE? OYE SUN!</span>
-        <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-        <p className="subtext">{mode === "login" ? "Pick up right where you left off." : "Your people are just a message away."}</p>
+        <h2>{mode === "login" ? "Wapas aa gaye?" : "Apna account banao"}</h2>
+        <p className="subtext">{mode === "login" ? "Tumhare log aur gappe miss kar rahe the." : "Apne gang se judne mein bas ek minute."}</p>
         <form onSubmit={submit} className="stack-form">
           {mode === "signup" && <>
             <label>Display name<input name="display_name" className="input" placeholder="What should friends call you?" required /></label>
@@ -931,7 +931,7 @@ export default function App() {
 
   async function signOut() { sendTyping(false); await requireSupabase().auth.signOut(); setActive(null); setConversations([]); setMessages([]); }
 
-  if (!sessionReady) return <div className="loading-screen"><Loader2 className="spin" /> Oye Sun! khul raha hai…</div>;
+  if (!sessionReady) return <div className="loading-screen"><img className="loading-mascot" src="/oye-sun-mascot.svg" alt="" /><b>Oye Sun!</b><span>Apna adda saj raha hai…</span></div>;
   if (!isSupabaseConfigured) return <SetupScreen />;
   if (!userId || !profile) return <AuthScreen />;
 
@@ -1049,7 +1049,7 @@ export default function App() {
             </div>
             <div className="composer-hint">Be kind. Your messages are for this conversation only.</div>
           </form>
-        </> : <div className="welcome-panel"><div className="welcome-icon">✹</div><span className="eyebrow">THE CHAT ZONE</span><h2>It’s quiet in here.<br />Too quiet.</h2><p>Pick a pal on the left or recruit a new yapper. We believe in you.</p><button className="button primary" onClick={() => setFriendOpen(true)}><UserPlus size={16} /> Find your people</button></div>}
+        </> : <div className="welcome-panel"><div className="welcome-icon"><img src="/oye-sun-mascot.svg" alt="" /></div><span className="eyebrow">THE CHAT ZONE</span><h2>It’s quiet in here.<br />Too quiet.</h2><p>Pick a pal on the left or recruit a new yapper. We believe in you.</p><button className="button primary" onClick={() => setFriendOpen(true)}><UserPlus size={16} /> Find your people</button></div>}
       </main>
     </div>
 
