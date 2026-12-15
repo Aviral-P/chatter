@@ -191,6 +191,21 @@ export default function App() {
     setRequests(incoming.map((r: Friendship) => ({ ...r, requester: profileMap.get(r.requester_id) })) as Friendship[]);
   }, [userId, notify]);
 
+  useEffect(() => {
+    if (!friends.length) return;
+    const ids = friends.map(friend => friend.id);
+    let cancelled = false;
+    const refreshLastSeen = async () => {
+      const { data, error } = await requireSupabase().from("profiles").select("id,last_seen_at").in("id", ids);
+      if (error || cancelled || !data) return;
+      const seen = new Map(data.map((row: { id: string; last_seen_at: string | null }) => [row.id, row.last_seen_at]));
+      setFriends(previous => previous.map(friend => seen.has(friend.id) ? { ...friend, last_seen_at: seen.get(friend.id) } : friend));
+    };
+    void refreshLastSeen();
+    const interval = window.setInterval(refreshLastSeen, 60000);
+    return () => { cancelled = true; window.clearInterval(interval); };
+  }, [friends.map(friend => friend.id).join("|")]);
+
   const loadConversations = useCallback(async () => {
     if (!userId) return;
     const client = requireSupabase();
