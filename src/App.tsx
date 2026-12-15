@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
-  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square, Pin
+  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square, Pin, Forward
 } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
@@ -124,6 +124,8 @@ export default function App() {
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [pinnedMessageIds, setPinnedMessageIds] = useState<string[]>([]);
+  const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
+  const [forwardTargetId, setForwardTargetId] = useState("");
   const [search, setSearch] = useState("");
   const [people, setPeople] = useState<Profile[]>([]);
   const [peopleQuery, setPeopleQuery] = useState("");
@@ -701,6 +703,33 @@ export default function App() {
     await loadMessages(message.conversation_id);
   }
 
+  async function forwardMessage() {
+    if (!forwardingMessage || !forwardTargetId || !userId) return;
+    if (forwardingMessage.deleted_for_everyone) { notify("Deleted messages cannot be forwarded."); return; }
+    setBusy(true);
+    try {
+      const { error } = await requireSupabase().from("messages").insert({
+        conversation_id: forwardTargetId,
+        sender_id: userId,
+        content: forwardingMessage.content,
+        media_url: forwardingMessage.media_url,
+        media_type: forwardingMessage.media_type,
+        forwarded_from: forwardingMessage.id
+      });
+      if (error) throw error;
+      const target = conversations.find(c => c.id === forwardTargetId);
+      setForwardingMessage(null);
+      setForwardTargetId("");
+      await loadConversations();
+      if (target) await openConversation(target);
+      notify("Message forwarded.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not forward message.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function togglePinnedMessage(message: Message) {
     if (!active || !userId) return;
     const isPinned = pinnedMessageIds.includes(message.id);
@@ -815,6 +844,7 @@ export default function App() {
                           <button type="button" className="button primary small" onClick={() => void saveEdit(m)} disabled={busy || !editDraft.trim()}>{busy ? "Saving…" : "Save"}</button>
                         </div>
                       </div> : <>
+                        {m.forwarded_from && <div className="forwarded-label"><Forward size={12} /> Forwarded</div>}
                         {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
                         {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
                           {m.media_url && (m.media_type?.startsWith("audio/") ? <audio controls preload="metadata" src={m.media_url} className="message-audio" /> : m.media_type?.startsWith("video/") ? <video controls src={m.media_url} className="message-media" /> : <a href={m.media_url} target="_blank" rel="noreferrer"><img src={m.media_url} className="message-media" alt="Shared media" /></a>)}
@@ -828,6 +858,7 @@ export default function App() {
                       {reactionPickerFor === m.id && <div className="reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => void toggleReaction(m, emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}</div>}
                       {menuMessage === m.id && <div className="message-menu">
                         {!m.deleted_for_everyone && <button onClick={() => void togglePinnedMessage(m)}><Pin size={14} /> {pinnedMessageIds.includes(m.id) ? "Unpin message" : "Pin message"}</button> }
+                        <button onClick={() => { setForwardingMessage(m); setForwardTargetId(""); setMenuMessage(null); }} disabled={m.deleted_for_everyone}><Forward size={14} /> Forward</button>
                         <button onClick={() => { setReplyTo(m); setMenuMessage(null); }}><Reply size={14} /> Reply</button>
                         {mine && !!m.content && !m.deleted_for_everyone && <button onClick={() => beginEdit(m)}><Pencil size={14} /> Edit message</button>}
                         <button onClick={() => deleteForMe(m)}><Trash2 size={14} /> Delete for me</button>
@@ -867,6 +898,18 @@ export default function App() {
       </form>
     </Modal>}
 
+    {forwardingMessage && <Modal title="Forward message" onClose={() => { setForwardingMessage(null); setForwardTargetId(""); }}>
+      <div className="forward-modal">
+        <div className="forward-preview"><Forward size={15} /><span>{forwardingMessage.content || (forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video attachment" : "Photo attachment")}</span></div>
+        <label>Choose a conversation
+          <select className="input" value={forwardTargetId} onChange={e => setForwardTargetId(e.target.value)}>
+            <option value="">Select a chat…</option>
+            {conversations.filter(c => c.id !== active?.id).map(c => <option key={c.id} value={c.id}>{conversationTitle(c)}</option>)}
+          </select>
+        </label>
+        <button type="button" className="button primary full" disabled={busy || !forwardTargetId} onClick={() => void forwardMessage()}>{busy ? "Forwarding…" : "Forward message"}</button>
+      </div>
+    </Modal>}
     {groupDetailsOpen && active?.type === "group" && <Modal title="Group details" onClose={() => setGroupDetailsOpen(false)}>
       <div className="group-details-panel">
         <form className="modal-form" onSubmit={renameCurrentGroup}>
