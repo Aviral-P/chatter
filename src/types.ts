@@ -10,6 +10,7 @@ export type Conversation = {
   id: string;
   type: "direct" | "group";
   name: string | null;
+  created_by?: string | null;
   created_at: string;
   other_user_id?: string | null;
   last_message?: Message | null;
