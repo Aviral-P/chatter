@@ -35,3 +35,6 @@
 
 /* Presence and activity indicators */
 .avatar-wrap{position:relative;overflow:visible}.avatar-wrap>img{border-radius:50%}.online-dot{position:absolute;right:0;bottom:0;width:10px;height:10px;border-radius:50%;background:#42d69a;border:2px solid #0e1527;box-shadow:0 0 0 2px #42d69a22}.chat-heading small{min-height:12px}.friend-copy small{max-width:190px;}
+
+/* Message read receipts */
+.message-receipt{font-size:11px;color:var(--muted,#8b91a5);white-space:nowrap;}
