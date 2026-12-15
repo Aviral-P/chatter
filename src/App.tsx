@@ -15,6 +15,15 @@ const dateLabel = (s: string) => {
   const d = new Date(s), today = new Date();
   return d.toDateString() === today.toDateString() ? time(s) : d.toLocaleDateString([], { month: "short", day: "numeric" });
 };
+const lastSeenLabel = (value?: string | null) => {
+  if (!value) return "Last seen a while ago";
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
+  if (minutes < 1) return "Last seen just now";
+  if (minutes < 60) return `Last seen ${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Last seen ${hours}h ago`;
+  return `Last seen ${Math.floor(hours / 24)}d ago`;
+};
 
 function Avatar({ profile, size = "md", online = false }: { profile?: Partial<Profile> | null; size?: "sm" | "md" | "lg"; online?: boolean }) {
   const cls = size === "sm" ? "avatar avatar-sm" : size === "lg" ? "avatar avatar-lg" : "avatar";
@@ -135,6 +144,12 @@ export default function App() {
   const [profileUsername, setProfileUsername] = useState("");
   const [profileFile, setProfileFile] = useState<File | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
+  const [typingUsers, setTypingUsers] = useState<Record<string, string>>({});
+  const conversationChannelRef = useRef<any>(null);
+  const typingStopTimerRef = useRef<number | null>(null);
+  const typingRemoteTimersRef = useRef<Record<string, number>>({});
+  const typingLastSentRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const db = supabase;
@@ -224,6 +239,34 @@ export default function App() {
   }, [db]);
 
   useEffect(() => { if (userId) loadProfile(userId); else setProfile(null); }, [userId, loadProfile]);
+
+  useEffect(() => {
+    if (!userId) { setOnlineUsers(new Set()); return; }
+    const client = requireSupabase();
+    const channel = client.channel("chatter-online-users", { config: { presence: { key: userId } } });
+    channel.on("presence", { event: "sync" }, () => {
+      const state = channel.presenceState<{ user_id: string }>();
+      const ids = Object.values(state).flat().map(item => item.user_id);
+      setOnlineUsers(new Set(ids));
+    });
+    channel.subscribe(async status => {
+      if (status === "SUBSCRIBED") await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+    });
+    return () => { void channel.untrack(); void client.removeChannel(channel); };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const client = requireSupabase();
+    const updateLastSeen = () => {
+      if (document.visibilityState === "visible") void client.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", userId);
+    };
+    updateLastSeen();
+    const interval = window.setInterval(updateLastSeen, 60000);
+    document.addEventListener("visibilitychange", updateLastSeen);
+    return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", updateLastSeen); };
+  }, [userId]);
+
   useEffect(() => {
     if (!userId) return;
     loadFriends();
@@ -239,7 +282,24 @@ export default function App() {
   useEffect(() => {
     if (!userId || !active?.id) return;
     const client = requireSupabase();
-    const channel = client.channel(`conversation-${active.id}`)
+    const channel = client.channel(`conversation-${active.id}`);
+    conversationChannelRef.current = channel;
+    channel
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        const senderId = String(payload?.user_id || "");
+        if (!senderId || senderId === userId) return;
+        if (typingRemoteTimersRef.current[senderId]) window.clearTimeout(typingRemoteTimersRef.current[senderId]);
+        if (payload?.is_typing) {
+          setTypingUsers(prev => ({ ...prev, [senderId]: String(payload.display_name || "Someone") }));
+          typingRemoteTimersRef.current[senderId] = window.setTimeout(() => {
+            setTypingUsers(prev => { const next = { ...prev }; delete next[senderId]; return next; });
+            delete typingRemoteTimersRef.current[senderId];
+          }, 2600);
+        } else {
+          setTypingUsers(prev => { const next = { ...prev }; delete next[senderId]; return next; });
+          delete typingRemoteTimersRef.current[senderId];
+        }
+      })
       .on("postgres_changes", {
         event: "*", schema: "public", table: "messages",
         filter: `conversation_id=eq.${active.id}`
@@ -254,7 +314,14 @@ export default function App() {
           notify("Live updates disconnected. Reconnecting…");
         }
       });
-    return () => { void client.removeChannel(channel); };
+    return () => {
+      conversationChannelRef.current = null;
+      Object.values(typingRemoteTimersRef.current).forEach(timer => window.clearTimeout(timer));
+      typingRemoteTimersRef.current = {};
+      setTypingUsers({});
+      if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
+      void client.removeChannel(channel);
+    };
   }, [userId, active?.id, loadMessages, loadConversations, notify]);
 
   useEffect(() => { if (active) loadMessages(active.id); }, [active?.id, loadMessages]);
@@ -437,6 +504,21 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  function sendTyping(isTyping: boolean) {
+    const channel = conversationChannelRef.current;
+    if (!channel || !userId) return;
+    void channel.send({ type: "broadcast", event: "typing", payload: { user_id: userId, display_name: profile?.display_name || "Someone", is_typing: isTyping } });
+  }
+
+  function handleComposerChange(value: string) {
+    setComposer(value);
+    if (!value.trim()) { sendTyping(false); return; }
+    const now = Date.now();
+    if (now - typingLastSentRef.current > 1200) { typingLastSentRef.current = now; sendTyping(true); }
+    if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
+    typingStopTimerRef.current = window.setTimeout(() => sendTyping(false), 1800);
+  }
+
   async function sendMessage(e?: FormEvent) {
     e?.preventDefault(); if (!active || (!composer.trim() && !file)) return;
     setBusy(true);
@@ -454,6 +536,7 @@ export default function App() {
         conversation_id: active.id, sender_id: userId, content: composer.trim() || null, media_url, media_type
       });
       if (error) throw error;
+      sendTyping(false);
       setComposer(""); setFile(null); if (fileRef.current) fileRef.current.value = "";
       await loadMessages(active.id); await loadConversations();
     } catch (e) { notify(e instanceof Error ? e.message : "Message could not be sent."); }
@@ -490,7 +573,7 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function signOut() { await requireSupabase().auth.signOut(); setActive(null); setConversations([]); setMessages([]); }
+  async function signOut() { sendTyping(false); await requireSupabase().auth.signOut(); setActive(null); setConversations([]); setMessages([]); }
 
   if (!sessionReady) return <div className="loading-screen"><Loader2 className="spin" /> Loading Chatter…</div>;
   if (!isSupabaseConfigured) return <SetupScreen />;
@@ -521,12 +604,12 @@ export default function App() {
           {tab === "chats" && (filteredConversations.length ? filteredConversations.map(c => {
             const p = otherPerson(c), last = c.last_message;
             return <button key={c.id} className={`conversation-row ${active?.id === c.id ? "active" : ""}`} onClick={() => openConversation(c)}>
-              {c.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={p} />}
+              {c.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={p} online={!!p && onlineUsers.has(p.id)} />}
               <span className="conversation-copy"><span className="row-title">{conversationTitle(c)}</span><span className="row-preview">{last?.deleted_for_everyone ? "Message deleted" : last?.content || (last?.media_url ? "Shared an attachment" : "Start a conversation")}</span></span>
               <span className="row-time">{dateLabel(last?.created_at || c.created_at)}</span>
             </button>;
           }) : <Empty title="No conversations yet" text="Find a friend and say hello." action="Find friends" onClick={() => setFriendOpen(true)} />)}
-          {tab === "friends" && (filteredFriends.length ? filteredFriends.map(p => <div className="friend-row" key={p.id}><Avatar profile={p} /><span className="friend-copy"><b>{p.display_name}</b><small>@{p.username}</small></span><button className="icon-button" title="Message" onClick={() => startDM(p)}><MessageCircle size={17} /></button></div>) : <Empty title="No friends found" text="Search for people by username or email." action="Find people" onClick={() => setFriendOpen(true)} />)}
+          {tab === "friends" && (filteredFriends.length ? filteredFriends.map(p => <div className="friend-row" key={p.id}><Avatar profile={p} online={onlineUsers.has(p.id)} /><span className="friend-copy"><b>{p.display_name}</b><small>{onlineUsers.has(p.id) ? "Online" : lastSeenLabel(p.last_seen_at)}</small></span><button className="icon-button" title="Message" onClick={() => startDM(p)}><MessageCircle size={17} /></button></div>) : <Empty title="No friends found" text="Search for people by username or email." action="Find people" onClick={() => setFriendOpen(true)} />)}
           {tab === "requests" && (requests.length ? requests.map(r => <div className="request-row" key={r.id}><Avatar profile={r.requester} /><span className="friend-copy"><b>{r.requester?.display_name || "New friend"}</b><small>@{r.requester?.username || "user"}</small></span><button className="icon-button accept" onClick={() => respondRequest(r, "accepted")} title="Accept"><Check size={17} /></button><button className="icon-button decline" onClick={() => respondRequest(r, "declined")} title="Decline"><X size={17} /></button></div>) : <Empty title="You're all caught up" text="New friend requests will show up here." />)}
         </div>
         <div className="sidebar-footer"><button className="my-profile" onClick={() => setProfileOpen(true)}><Avatar profile={profile} /><span><b>{profile.display_name}</b><small>@{profile.username}</small></span></button><button className="icon-button" title="Sign out" onClick={signOut}><LogOut size={17} /></button></div>
@@ -535,8 +618,8 @@ export default function App() {
         {active ? <>
           <div className="chat-header">
             <button className="icon-button mobile-back" onClick={() => setMobileChat(false)}><ArrowLeft size={18} /></button>
-            {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} />}
-            <div className="chat-heading"><b>{conversationTitle(active)}</b><small>{active.type === "group" ? "Group conversation" : "Direct message"}</small></div>
+            {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} online={!!otherPerson(active) && onlineUsers.has(otherPerson(active)!.id)} />}
+            <div className="chat-heading"><b>{conversationTitle(active)}</b><small>{Object.keys(typingUsers).length ? `${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…` : active.type === "group" ? "Group conversation" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "Online" : lastSeenLabel(otherPerson(active)?.last_seen_at))}</small></div>
             <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
           </div>
           <div className="messages-scroll">
@@ -571,7 +654,7 @@ export default function App() {
             <div className="composer">
               <button type="button" className="attach-button" title="Attach photo or video" onClick={() => fileRef.current?.click()}><Paperclip size={19} /></button>
               <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={e => setFile(e.target.files?.[0] || null)} />
-              <input value={composer} onChange={e => setComposer(e.target.value)} placeholder="Write a message…" />
+              <input value={composer} onChange={e => handleComposerChange(e.target.value)} placeholder="Write a message…" />
               <button className="send-button" disabled={busy || (!composer.trim() && !file)}><Send size={17} /></button>
             </div>
             <div className="composer-hint">Be kind. Your messages are for this conversation only.</div>
