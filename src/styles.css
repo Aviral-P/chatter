@@ -100,3 +100,11 @@
 .message-edit-input:focus{box-shadow:0 0 0 3px #8d7dff24}
 .message-edit-actions{display:flex;justify-content:flex-end;gap:7px}
 .message-edited{font-size:9px;color:#8792ad;font-style:italic;white-space:nowrap}
+
+
+/* Voice messages */
+.message-audio{display:block;width:min(290px,65vw);height:42px;margin:5px 0;accent-color:#8b7cf6}
+.voice-preview{width:min(230px,48vw);height:32px;margin-left:8px;vertical-align:middle}
+.recording-button{color:#ff777f!important;background:#3a202b!important;animation:recording-pulse 1.2s ease-in-out infinite}
+@keyframes recording-pulse{50%{box-shadow:0 0 0 5px #ff667522}}
+.attachment-chip{flex-wrap:wrap}
