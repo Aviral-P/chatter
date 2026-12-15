@@ -457,6 +457,7 @@ export default function App() {
         }
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `conversation_id=eq.${active.id}` }, () => { void refreshReadReceipts(); })
+      .on("broadcast", { event: "read_receipt" }, () => { void refreshReadReceipts(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => { void loadMessages(active.id); })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_pins", filter: `conversation_id=eq.${active.id}` }, () => { void loadPinnedMessages(active.id); })
       .on("postgres_changes", {
@@ -488,11 +489,25 @@ export default function App() {
   }, [userId, active?.id, loadMessages, loadConversations, loadPinnedMessages, notify]);
 
   useEffect(() => { if (active) loadMessages(active.id); }, [active?.id, loadMessages]);
+  const latestVisibleMessageId = messages.length ? messages[messages.length - 1].id : null;
   useEffect(() => {
-    if (!active?.id || !userId || !messages.length) return;
-    void requireSupabase().from("conversation_members").update({ last_read_at: new Date().toISOString() })
-      .eq("conversation_id", active.id).eq("user_id", userId);
-  }, [active?.id, userId, messages.length]);
+    if (!active?.id || !userId || document.visibilityState !== "visible") return;
+    let cancelled = false;
+    const markRead = async () => {
+      const readAt = new Date().toISOString();
+      const { error } = await requireSupabase().from("conversation_members")
+        .update({ last_read_at: readAt })
+        .eq("conversation_id", active.id).eq("user_id", userId);
+      if (error) { notify(error.message); return; }
+      if (cancelled) return;
+      const channel = conversationChannelRef.current;
+      if (channel) {
+        void channel.send({ type: "broadcast", event: "read_receipt", payload: { user_id: userId, last_read_at: readAt, latest_message_id: latestVisibleMessageId } });
+      }
+    };
+    void markRead();
+    return () => { cancelled = true; };
+  }, [active?.id, userId, latestVisibleMessageId, notify]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
   const friendMap = useMemo(() => new Map(friends.map(p => [p.id, p])), [friends]);
