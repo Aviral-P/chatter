@@ -92,3 +92,11 @@
     max-width:calc(100vw - 20px);
   }
 }
+
+
+/* Inline message editing */
+.message-edit-form{display:flex;flex-direction:column;gap:9px;min-width:min(260px,65vw);max-width:min(420px,70vw)}
+.message-edit-input{width:100%;min-height:76px;resize:vertical;border:1px solid #8375f4;border-radius:9px;background:#10182b;color:#f1f3fc;padding:10px;font:inherit;font-size:13px;line-height:1.5;outline:none}
+.message-edit-input:focus{box-shadow:0 0 0 3px #8d7dff24}
+.message-edit-actions{display:flex;justify-content:flex-end;gap:7px}
+.message-edited{font-size:9px;color:#8792ad;font-style:italic;white-space:nowrap}
