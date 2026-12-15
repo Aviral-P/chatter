@@ -924,6 +924,7 @@ export default function App() {
     </header>
     <div className="workspace">
       <aside className={`sidebar ${mobileChat ? "mobile-hidden" : ""} ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
+        <div className="sidebar-intro"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Your space<span>✳</span></h2><p>Chats, people & little moments.</p></div><button type="button" className="sidebar-add" onClick={() => setFriendOpen(true)} aria-label="Find friends" title="Find friends"><UserPlus size={17} /></button></div>
         <div className="search-wrap"><Search size={17} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search people or chats…" /></div>
         <nav className="tabs">
           <button className={tab === "chats" ? "selected" : ""} onClick={() => setTab("chats")}><MessageCircle size={16} /> Chats</button>
@@ -951,7 +952,7 @@ export default function App() {
           <div className="chat-header">
             <button className="icon-button mobile-back" onClick={() => setMobileChat(false)}><ArrowLeft size={18} /></button>
             {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} online={!!otherPerson(active) && onlineUsers.has(otherPerson(active)!.id)} />}
-            <div className="chat-heading"><b>{conversationTitle(active)}</b><small>{Object.keys(typingUsers).length ? `${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…` : active.type === "group" ? "Group conversation" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "Online" : lastSeenLabel(otherPerson(active)?.last_seen_at))}</small></div>
+            <div className="chat-heading"><b>{conversationTitle(active)}</b><small className={Object.keys(typingUsers).length ? "presence-typing" : active.type === "group" ? "presence-group" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "presence-online" : "presence-offline")}>{Object.keys(typingUsers).length ? <><i />{`${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…`}</> : active.type === "group" ? <><i />Group conversation</> : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? <><i />Online</> : <><i />{lastSeenLabel(otherPerson(active)?.last_seen_at)}</>)}</small></div>
             <button className="icon-button" title="Search messages" aria-label="Search messages" onClick={() => { setMessageSearchOpen(open => !open); setMessageSearchQuery(""); setMessageSearchIndex(0); }}><Search size={18} /></button>
             <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
           </div>
