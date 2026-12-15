@@ -10,3 +10,8 @@
 .bubble p{max-width:100%;}
 .composer{width:100%;}
 .composer input:not([type="file"]){display:block;width:100%;min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:clip;}
+
+/* Prevent flex shrink-to-fit from collapsing short one- and two-letter messages. */
+.messages-scroll>.message-line{width:fit-content;max-width:min(85%,850px);flex:0 0 auto;}
+.message-line .message-content{width:auto;max-width:min(75vw,600px);flex:0 1 auto;}
+.message-line .bubble{display:block;min-width:52px;max-width:100%;}
