@@ -632,3 +632,17 @@ h1,h2,h3,.brand,.sidebar-intro h2,.welcome-panel h2,.auth-form-wrap h2,.modal-he
   .message-line .avatar{width:30px;height:30px}
   .message-content{max-width:min(86%,620px)}
 }
+
+
+/* Hand-drawn profile mascots */
+.avatar-cartoon{padding:0!important;overflow:visible!important;background:transparent!important;border:0!important;box-shadow:none!important;border-radius:13px!important}
+.avatar-cartoon .cartoon-face{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(3px 3px 0 var(--border))}
+.avatar-sm.avatar-cartoon .cartoon-face{filter:drop-shadow(2px 2px 0 var(--border))}
+.avatar-lg.avatar-cartoon .cartoon-face{filter:drop-shadow(4px 4px 0 var(--border))}
+.avatar-photo{overflow:hidden!important}
+.avatar-photo img{width:100%;height:100%;object-fit:cover;border:2px solid var(--border);box-shadow:3px 3px 0 var(--border)}
+.avatar-stack .avatar-cartoon{margin-left:-8px}
+.conversation-row .avatar-cartoon,.friend-row .avatar-cartoon{transition:transform .16s ease}
+.conversation-row:hover .avatar-cartoon,.friend-row:hover .avatar-cartoon{transform:rotate(-7deg) scale(1.07)}
+.message-line .avatar-cartoon{width:36px;height:36px}
+@media(max-width:650px){.message-line .avatar-cartoon{width:31px;height:31px}}
