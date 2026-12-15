@@ -589,3 +589,46 @@ h1,h2,h3,.brand,.sidebar-intro h2,.welcome-panel h2,.auth-form-wrap h2,.modal-he
 .profile-chip:hover,.my-profile:hover{background:var(--hover)}
 :root[data-theme="dark"] .auth-art{background:#ffcf55!important;color:#24251f}
 :root[data-theme="dark"] .auth-art-copy p,:root[data-theme="dark"] .auth-foot{color:#343528}
+
+
+/* Avatar + chat bubble character pass */
+.avatar{
+  background:#f15b43!important;color:#fff9e8!important;
+  border:2px solid var(--border)!important;border-radius:13px!important;
+  box-shadow:3px 3px 0 var(--border)!important;
+  font-family:'Bungee','Nunito',sans-serif;font-size:12px;font-weight:400;
+}
+.avatar-sm{border-radius:10px!important;font-size:9px}
+.avatar-lg{border-radius:17px!important;font-size:17px}
+.avatar img{border-radius:10px!important;object-fit:cover}
+.avatar-stack .avatar{border:2px solid var(--border)!important}
+.conversation-row:nth-child(4n+1) .avatar,.friend-row:nth-child(4n+1) .avatar{background:#f15b43!important}
+.conversation-row:nth-child(4n+2) .avatar,.friend-row:nth-child(4n+2) .avatar{background:#087f78!important}
+.conversation-row:nth-child(4n+3) .avatar,.friend-row:nth-child(4n+3) .avatar{background:#e4a900!important;color:#24251f!important}
+.conversation-row:nth-child(4n) .avatar,.friend-row:nth-child(4n) .avatar{background:#e878a2!important}
+.message-line .avatar{width:35px;height:35px}
+.message-line .bubble{
+  position:relative;border-radius:15px 15px 15px 5px;
+  padding:12px 15px;margin-bottom:4px;
+}
+.message-line.mine .bubble{border-radius:15px 15px 5px 15px}
+.message-line:not(.mine) .bubble::before,.message-line.mine .bubble::before{
+  content:"";position:absolute;bottom:-5px;width:10px;height:10px;
+  background:inherit;border-bottom:2px solid var(--border);transform:rotate(45deg);
+}
+.message-line:not(.mine) .bubble::before{left:8px;border-left:2px solid var(--border)}
+.message-line.mine .bubble::before{right:8px;border-right:2px solid var(--border)}
+.bubble-deleted::before{display:none}
+.message-line .message-meta>span:first-child{font-family:'Bungee',sans-serif;font-size:8px;letter-spacing:.2px}
+.message-line.mine .message-meta>span:first-child{color:var(--coral)}
+.message-line:not(.mine) .message-meta>span:first-child{color:var(--accent)}
+.message-content{max-width:min(80%,640px)}
+.message-reactions{position:relative;z-index:1}
+:root[data-theme="dark"] .conversation-row:nth-child(4n+1) .avatar,:root[data-theme="dark"] .friend-row:nth-child(4n+1) .avatar{background:#f15b43!important}
+:root[data-theme="dark"] .conversation-row:nth-child(4n+2) .avatar,:root[data-theme="dark"] .friend-row:nth-child(4n+2) .avatar{background:#087f78!important}
+:root[data-theme="dark"] .conversation-row:nth-child(4n+3) .avatar,:root[data-theme="dark"] .friend-row:nth-child(4n+3) .avatar{background:#ffd34f!important;color:#24251f!important}
+:root[data-theme="dark"] .conversation-row:nth-child(4n) .avatar,:root[data-theme="dark"] .friend-row:nth-child(4n) .avatar{background:#e878a2!important}
+@media(max-width:650px){
+  .message-line .avatar{width:30px;height:30px}
+  .message-content{max-width:min(86%,620px)}
+}
