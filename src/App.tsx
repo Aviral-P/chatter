@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  MessageCircle, Users, UserPlus, Search, Settings, LogOut, Plus, Send, Paperclip,
+  MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
   Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff
 } from "lucide-react";
@@ -8,6 +8,7 @@ import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase"
 import type { Conversation, Friendship, Message, Profile } from "./types";
 
 type Tab = "chats" | "friends" | "requests";
+type GroupMember = { user_id: string; display_name: string; username: string; avatar_url: string | null; role: "admin" | "member"; joined_at: string };
 const initials = (s?: string | null) => (s || "?").trim().split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase();
 const time = (s?: string) => s ? new Date(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
 const dateLabel = (s: string) => {
@@ -123,6 +124,10 @@ export default function App() {
   const [groupOpen, setGroupOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [groupMembers, setGroupMembers] = useState<string[]>([]);
+  const [groupDetailsOpen, setGroupDetailsOpen] = useState(false);
+  const [groupRoster, setGroupRoster] = useState<GroupMember[]>([]);
+  const [groupAddMembers, setGroupAddMembers] = useState<string[]>([]);
+  const [groupEditName, setGroupEditName] = useState("");
   const [menuMessage, setMenuMessage] = useState<string | null>(null);
   const [friendOpen, setFriendOpen] = useState(false);
   const [friendSearch, setFriendSearch] = useState("");
@@ -327,6 +332,111 @@ export default function App() {
     }
   }
 
+  async function loadGroupMembers(conversationId: string) {
+    const { data, error } = await requireSupabase().rpc("get_group_members", { p_conversation_id: conversationId });
+    if (error) { notify(error.message); return; }
+    setGroupRoster((data || []) as GroupMember[]);
+  }
+
+  async function openGroupDetails() {
+    if (!active || active.type !== "group") return;
+    setGroupEditName(active.name || "");
+    setGroupAddMembers([]);
+    setGroupDetailsOpen(true);
+    await loadGroupMembers(active.id);
+  }
+
+  async function renameCurrentGroup(e: FormEvent) {
+    e.preventDefault();
+    if (!active || active.type !== "group") return;
+    const name = groupEditName.trim();
+    if (!name) { notify("Group name cannot be empty."); return; }
+    setBusy(true);
+    try {
+      const { error } = await requireSupabase().rpc("rename_group", { p_conversation_id: active.id, p_name: name });
+      if (error) throw error;
+      setActive(prev => prev?.id === active.id ? { ...prev, name } : prev);
+      await loadConversations();
+      notify("Group name updated.");
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not rename group."); }
+    finally { setBusy(false); }
+  }
+
+  async function addMembersToGroup() {
+    if (!active || active.type !== "group" || !groupAddMembers.length) return;
+    setBusy(true);
+    try {
+      const { data, error } = await requireSupabase().rpc("add_group_members", {
+        p_conversation_id: active.id, p_member_ids: groupAddMembers
+      });
+      if (error) throw error;
+      setGroupAddMembers([]);
+      await loadGroupMembers(active.id);
+      await loadConversations();
+      notify(`${data || 0} member(s) added.`);
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not add members."); }
+    finally { setBusy(false); }
+  }
+
+  async function removeGroupMember(member: GroupMember) {
+    if (!active || active.type !== "group" || !window.confirm(`Remove ${member.display_name} from this group?`)) return;
+    setBusy(true);
+    try {
+      const { error } = await requireSupabase().rpc("remove_group_member", {
+        p_conversation_id: active.id, p_member_id: member.user_id
+      });
+      if (error) throw error;
+      await loadGroupMembers(active.id);
+      await loadConversations();
+      notify(`${member.display_name} removed.`);
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not remove member."); }
+    finally { setBusy(false); }
+  }
+
+  async function changeGroupRole(member: GroupMember, role: "admin" | "member") {
+    if (!active || active.type !== "group") return;
+    setBusy(true);
+    try {
+      const { error } = await requireSupabase().rpc("set_group_member_role", {
+        p_conversation_id: active.id, p_member_id: member.user_id, p_role: role
+      });
+      if (error) throw error;
+      await loadGroupMembers(active.id);
+      notify(role === "admin" ? `${member.display_name} is now an admin.` : `${member.display_name} is now a member.`);
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not change member role."); }
+    finally { setBusy(false); }
+  }
+
+  async function leaveCurrentGroup() {
+    if (!active || active.type !== "group" || !window.confirm("Leave this group? You will stop receiving its messages.")) return;
+    setBusy(true);
+    try {
+      const id = active.id;
+      const { error } = await requireSupabase().rpc("leave_group", { p_conversation_id: id });
+      if (error) throw error;
+      setGroupDetailsOpen(false); setActive(null); setMessages([]);
+      await loadConversations();
+      setMobileChat(false);
+      notify("You left the group.");
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not leave group."); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteCurrentGroup() {
+    if (!active || active.type !== "group" || !window.confirm("Permanently delete this group and all its messages for every member? This cannot be undone.")) return;
+    setBusy(true);
+    try {
+      const id = active.id;
+      const { error } = await requireSupabase().rpc("delete_group", { p_conversation_id: id });
+      if (error) throw error;
+      setGroupDetailsOpen(false); setActive(null); setMessages([]);
+      await loadConversations();
+      setMobileChat(false);
+      notify("Group deleted.");
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not delete group."); }
+    finally { setBusy(false); }
+  }
+
   async function sendMessage(e?: FormEvent) {
     e?.preventDefault(); if (!active || (!composer.trim() && !file)) return;
     setBusy(true);
@@ -427,7 +537,7 @@ export default function App() {
             <button className="icon-button mobile-back" onClick={() => setMobileChat(false)}><ArrowLeft size={18} /></button>
             {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} />}
             <div className="chat-heading"><b>{conversationTitle(active)}</b><small>{active.type === "group" ? "Group conversation" : "Direct message"}</small></div>
-            <button className="icon-button" title="Conversation details" onClick={() => notify(active.type === "group" ? "Group management is coming next." : "This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
+            <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
           </div>
           <div className="messages-scroll">
             {messages.length === 0 ? <div className="empty-chat"><span>✳</span><b>This is the beginning</b><p>Say hello and get the conversation going.</p></div> : messages.map(m => {
@@ -478,6 +588,39 @@ export default function App() {
         <label>Profile picture<input className="input file-input" type="file" accept="image/*" onChange={e => setProfileFile(e.target.files?.[0] || null)} /></label>
         <button className="button primary full" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
       </form>
+    </Modal>}
+
+    {groupDetailsOpen && active?.type === "group" && <Modal title="Group details" onClose={() => setGroupDetailsOpen(false)}>
+      <div className="group-details-panel">
+        <form className="modal-form" onSubmit={renameCurrentGroup}>
+          <label>Group name<input className="input" value={groupEditName} maxLength={60} onChange={e => setGroupEditName(e.target.value)} disabled={active.created_by !== userId} /></label>
+          {active.created_by === userId && <button className="button secondary full" disabled={busy || !groupEditName.trim()}>Save group name</button>}
+        </form>
+        <div className="group-members-heading"><b>Members</b><span>{groupRoster.length} / 100</span></div>
+        <div className="group-roster">
+          {groupRoster.map(member => <div className="group-member-row" key={member.user_id}>
+            <Avatar profile={{ display_name: member.display_name, username: member.username, avatar_url: member.avatar_url }} size="sm" />
+            <span className="friend-copy"><b>{member.display_name}{member.user_id === userId ? " (you)" : ""}</b><small>@{member.username}</small></span>
+            {member.role === "admin" && <span className="group-role"><Crown size={13} /> Admin</span>}
+            {active.created_by === userId && member.user_id !== userId && <div className="group-member-actions">
+              <button className="icon-button" title={member.role === "admin" ? "Make member" : "Make admin"} disabled={busy} onClick={() => void changeGroupRole(member, member.role === "admin" ? "member" : "admin")}>{member.role === "admin" ? <Users size={15} /> : <Crown size={15} />}</button>
+              <button className="icon-button danger" title="Remove member" disabled={busy} onClick={() => void removeGroupMember(member)}><UserMinus size={15} /></button>
+            </div>}
+            {active.created_by !== userId && groupRoster.find(x => x.user_id === userId)?.role === "admin" && member.user_id !== userId && member.role !== "admin" && <button className="icon-button danger" title="Remove member" disabled={busy} onClick={() => void removeGroupMember(member)}><UserMinus size={15} /></button>}
+          </div>)}
+        </div>
+        {groupRoster.find(x => x.user_id === userId)?.role === "admin" && <>
+          <div className="group-members-heading"><b>Add friends</b><span>{friends.filter(p => !groupRoster.some(m => m.user_id === p.id)).length} available</span></div>
+          <div className="member-picker group-add-picker">
+            {friends.filter(p => !groupRoster.some(m => m.user_id === p.id)).map(p => <label className="member-option" key={p.id}><input type="checkbox" checked={groupAddMembers.includes(p.id)} onChange={e => setGroupAddMembers(prev => e.target.checked ? [...prev, p.id] : prev.filter(id => id !== p.id))} /><Avatar profile={p} size="sm" /><span>{p.display_name}</span></label>)}
+          </div>
+          <button className="button secondary full" disabled={busy || !groupAddMembers.length} onClick={() => void addMembersToGroup()}>Add selected members</button>
+        </>}
+        <div className="group-danger-actions">
+          <button className="button secondary full" disabled={busy} onClick={() => void leaveCurrentGroup()}><LogOut size={15} /> Leave group</button>
+          {active.created_by === userId && <button className="button danger full" disabled={busy} onClick={() => void deleteCurrentGroup()}><Trash2 size={15} /> Delete group for everyone</button>}
+        </div>
+      </div>
     </Modal>}
 
     {friendOpen && <Modal title="Find your people" onClose={() => { setFriendOpen(false); setPeople([]); setFriendSearch(""); }}>
