@@ -140,3 +140,7 @@
 /* Load older conversation history */
 .older-messages-control{display:flex;justify-content:center;padding:12px 8px 18px}
 .older-messages-control .button{font-size:11px}
+
+
+/* Unread message count in the conversation list */
+.unread-badge{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:19px;height:19px;padding:0 6px;border-radius:999px;background:#8b7cf6;color:#fff;font-size:10px;font-weight:800;line-height:1;box-shadow:0 2px 8px rgba(139,124,246,.25)}
