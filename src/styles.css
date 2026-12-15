@@ -47,3 +47,23 @@
 
 /* Keep the active message toolbar and its emoji tray above adjacent panels. */
 .message-actions:hover,.message-actions:focus-within{position:relative;z-index:30;opacity:1}.reaction-picker{z-index:31;}
+
+/* On phones, detach the emoji tray from the message row so it cannot sit underneath the sidebar or be clipped by the scrolling message list. */
+@media(max-width:650px){
+  .chat-panel.mobile-visible{z-index:3}
+  .reaction-picker{
+    position:fixed;
+    left:50%;
+    right:auto;
+    top:auto;
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 82px);
+    transform:translateX(-50%);
+    z-index:9999;
+    width:max-content;
+    max-width:calc(100vw - 20px);
+    flex-wrap:wrap;
+    justify-content:center;
+    padding:7px;
+  }
+  .reaction-picker button{padding:7px;font-size:20px}
+}
