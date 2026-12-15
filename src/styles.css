@@ -135,3 +135,8 @@
 .message-search-match .bubble{outline:2px solid rgba(160,143,255,.48);outline-offset:2px}
 .message-search-current .bubble{outline:2px solid #a99aff;box-shadow:0 0 0 5px rgba(169,154,255,.16)}
 @media(max-width:480px){.message-search-bar{gap:4px;padding:7px}.message-search-count{font-size:10px}.message-search-bar .icon-button{width:28px;height:28px}}
+
+
+/* Load older conversation history */
+.older-messages-control{display:flex;justify-content:center;padding:12px 8px 18px}
+.older-messages-control .button{font-size:11px}
