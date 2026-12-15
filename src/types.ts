@@ -17,14 +17,17 @@ export type Conversation = {
   last_message?: Message | null;
 };
 
-export type Message = {
+export type MessageMediaFields = {
+  media_path?: string | null;
+  signed_media_url?: string | null;
+};
+
+export type Message = MessageMediaFields & {
   id: string;
   conversation_id: string;
   sender_id: string;
   content: string | null;
   media_url: string | null;
-  media_path?: string | null;
-  signed_media_url?: string | null;
   media_type: string | null;
   deleted_for_everyone: boolean;
   reply_to_id?: string | null;
