@@ -72,9 +72,9 @@ function AuthScreen() {
     <section className="auth-art">
       <div className="brand"><span className="brand-mark">✳</span><span>chatter</span></div>
       <div className="auth-art-copy">
-        <span className="eyebrow">YOUR PEOPLE, ONE PLACE</span>
-        <h1>Good friends.<br /><em>Great conversations.</em></h1>
-        <p>A little corner of the internet for your people. Messages, memories, photos and all the in-between moments.</p>
+        <span className="eyebrow">THE GROUP CHAT HQ ✦</span>
+        <h1>Less scrolling.<br /><em>More yapping.</em></h1>
+        <p memes="true">Send the silly stuff. Share the big news. Keep your favorite weirdos close.</p>
         <div className="avatar-stack"><Avatar profile={{ display_name: "A" }} /><Avatar profile={{ display_name: "S" }} /><Avatar profile={{ display_name: "R" }} /><Avatar profile={{ display_name: "M" }} /><span>Your circle, all together.</span></div>
       </div>
       <div className="auth-foot">Private by design · Built for your circle</div>
@@ -966,7 +966,7 @@ export default function App() {
           </div>}
           {pinnedMessageIds.length > 0 && (() => { const pinned = messages.find(message => message.id === pinnedMessageIds[0]); return <button type="button" className="pinned-banner" onClick={() => pinned && jumpToMessage(pinned.id)}><span><Pin size={15} /> Pinned message</span><b>{pinned ? (pinned.deleted_for_everyone ? "This message was deleted" : pinned.content || (pinned.media_type?.startsWith("audio/") ? "Voice message" : pinned.media_url ? "Attachment" : "Message")) : "Pinned earlier in this conversation"}</b><small>{pinnedMessageIds.length} pinned</small></button>; })()}
           <div className="messages-scroll" ref={messagesScrollRef}>\n            {hasOlderMessages && <div className="older-messages-control"><button type="button" className="button secondary small" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages ? "Loading older messages…" : "Load older messages"}</button></div>}
-            {messages.length === 0 ? <div className="empty-chat"><span>✳</span><b>This is the beginning</b><p>Say hello and get the conversation going.</p></div> : messages.map(m => {
+            {messages.length === 0 ? <div className="empty-chat"><span>✹</span><b>Crickets. Absolutely crickets.</b><p>Break the silence. Send the first “hey” 👋</p></div> : messages.map(m => {
               const mine = m.sender_id === userId;
               const readMembers = memberReadAt.filter(member => member.user_id !== userId && member.last_read_at && new Date(member.last_read_at).getTime() >= new Date(m.created_at).getTime());
               const receipt = active.type === "group" ? (readMembers.length ? `Seen by ${readMembers.length}` : "Sent") : (readMembers.length ? "Seen" : "Sent");
@@ -1023,7 +1023,7 @@ export default function App() {
             </div>
             <div className="composer-hint">Be kind. Your messages are for this conversation only.</div>
           </form>
-        </> : <div className="welcome-panel"><div className="welcome-icon">✳</div><span className="eyebrow">A LITTLE MORE CONNECTED</span><h2>Your conversations<br />live here.</h2><p>Pick a chat from the left, or find a friend to start something new.</p><button className="button primary" onClick={() => setFriendOpen(true)}><UserPlus size={16} /> Find your friends</button></div>}
+        </> : <div className="welcome-panel"><div className="welcome-icon">✹</div><span className="eyebrow">THE CHAT ZONE</span><h2>It’s quiet in here.<br />Too quiet.</h2><p>Pick a pal on the left or recruit a new yapper. We believe in you.</p><button className="button primary" onClick={() => setFriendOpen(true)}><UserPlus size={16} /> Find your people</button></div>}
       </main>
     </div>
 
