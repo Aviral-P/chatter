@@ -151,7 +151,7 @@ export default function App() {
   const [requests, setRequests] = useState<Friendship[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [disappearingMode, setDisappearingMode] = useState<"off" | "immediate" | "12h">("off");
+  const [disappearingMode, setDisappearingMode] = useState<"immediate" | "12h">("immediate");
   const viewedMessageIdsRef = useRef<Set<string>>(new Set());
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -484,11 +484,11 @@ export default function App() {
 
   useEffect(() => {
     viewedMessageIdsRef.current.clear();
-    setDisappearingMode("off");
+    setDisappearingMode("immediate");
     if (!userId || !active?.id) return;
     let cancelled = false;
     void requireSupabase().from("conversation_disappearing_settings").select("mode").eq("conversation_id", active.id).maybeSingle()
-      .then(({ data, error }) => { if (!cancelled && !error) setDisappearingMode((data?.mode || "off") as "off" | "immediate" | "12h"); });
+      .then(({ data, error }) => { if (!cancelled && !error) setDisappearingMode(data?.mode === "12h" ? "12h" : "immediate"); });
     return () => { cancelled = true; };
   }, [userId, active?.id]);
 
@@ -522,7 +522,7 @@ export default function App() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `conversation_id=eq.${active.id}` }, () => { void refreshReadReceipts(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "conversation_disappearing_settings", filter: `conversation_id=eq.${active.id}` }, payload => {
         const nextMode = (payload.new as { mode?: string } | undefined)?.mode;
-        setDisappearingMode(nextMode === "immediate" || nextMode === "12h" ? nextMode : "off");
+        setDisappearingMode(nextMode === "12h" ? "12h" : "immediate");
         viewedMessageIdsRef.current.clear();
       })
       .on("broadcast", { event: "read_receipt" }, () => { void refreshReadReceipts(); })
@@ -577,7 +577,7 @@ export default function App() {
     return () => { cancelled = true; };
   }, [active?.id, userId, latestVisibleMessageId, notify]);
   useEffect(() => {
-    if (!userId || !active?.id || disappearingMode === "off" || !messages.length) return;
+    if (!userId || !active?.id || !messages.length) return;
     const root = messagesScrollRef.current;
     if (!root) return;
     const observer = new IntersectionObserver(entries => {
@@ -603,13 +603,13 @@ export default function App() {
     return () => observer.disconnect();
   }, [messages, userId, active?.id, disappearingMode, notify]);
 
-  async function updateDisappearingMode(mode: "off" | "immediate" | "12h") {
+  async function updateDisappearingMode(mode: "immediate" | "12h") {
     if (!active || mode === disappearingMode) return;
     const { error } = await requireSupabase().rpc("set_disappearing_mode", { p_conversation_id: active.id, p_mode: mode });
     if (error) { notify(error.message); return; }
     setDisappearingMode(mode);
     viewedMessageIdsRef.current.clear();
-    notify(mode === "off" ? "Disappearing messages turned off." : mode === "immediate" ? "Messages will disappear after each person views them." : "Messages will disappear 12 hours after each person views them.");
+    notify(mode === "immediate" ? "Messages will disappear after each person views them." : "Messages will disappear 12 hours after each person views them.");
   }
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
@@ -1037,7 +1037,7 @@ export default function App() {
             <button className="icon-button mobile-back" onClick={() => setMobileChat(false)}><ArrowLeft size={18} /></button>
             {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} online={!!otherPerson(active) && onlineUsers.has(otherPerson(active)!.id)} />}
             <div className="chat-heading"><b>{conversationTitle(active)}</b><small className={Object.keys(typingUsers).length ? "presence-typing" : active.type === "group" ? "presence-group" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "presence-online" : "presence-offline")}>{Object.keys(typingUsers).length ? <><i />{`${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…`}</> : active.type === "group" ? <><i />Group conversation</> : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? <><i />Online</> : <><i />{lastSeenLabel(otherPerson(active)?.last_seen_at)}</>)}</small></div>
-            <label className="disappearing-control" title="Disappearing messages"><Clock size={16} /><select aria-label="Disappearing messages" value={disappearingMode} onChange={event => void updateDisappearingMode(event.target.value as "off" | "immediate" | "12h")}><option value="off">Keep messages</option><option value="immediate">After viewing</option><option value="12h">After 12 hours</option></select></label>
+            <label className="disappearing-control" title="Disappearing messages"><Clock size={16} /><select aria-label="Disappearing messages" value={disappearingMode} onChange={event => void updateDisappearingMode(event.target.value as "immediate" | "12h")}><option value="immediate">After viewing</option><option value="12h">After 12 hours</option></select></label>
             <button className="icon-button" title="Search messages" aria-label="Search messages" onClick={() => { setMessageSearchOpen(open => !open); setMessageSearchQuery(""); setMessageSearchIndex(0); }}><Search size={18} /></button>
             <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
           </div>
