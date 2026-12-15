@@ -146,6 +146,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
   const [typingUsers, setTypingUsers] = useState<Record<string, string>>({});
+  const [memberReadAt, setMemberReadAt] = useState<Array<{ user_id: string; last_read_at: string | null }>>([]);
   const conversationChannelRef = useRef<any>(null);
   const typingStopTimerRef = useRef<number | null>(null);
   const typingRemoteTimersRef = useRef<Record<string, number>>({});
@@ -299,6 +300,11 @@ export default function App() {
     const client = requireSupabase();
     const channel = client.channel(`conversation-${active.id}`);
     conversationChannelRef.current = channel;
+    const refreshReadReceipts = async () => {
+      const { data, error } = await client.from("conversation_members").select("user_id,last_read_at").eq("conversation_id", active.id);
+      if (!error && data) setMemberReadAt(data as Array<{ user_id: string; last_read_at: string | null }>);
+    };
+    void refreshReadReceipts();
     channel
       .on("broadcast", { event: "typing" }, ({ payload }) => {
         const senderId = String(payload?.user_id || "");
@@ -315,6 +321,7 @@ export default function App() {
           delete typingRemoteTimersRef.current[senderId];
         }
       })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `conversation_id=eq.${active.id}` }, () => { void refreshReadReceipts(); })
       .on("postgres_changes", {
         event: "*", schema: "public", table: "messages",
         filter: `conversation_id=eq.${active.id}`
@@ -334,6 +341,7 @@ export default function App() {
       Object.values(typingRemoteTimersRef.current).forEach(timer => window.clearTimeout(timer));
       typingRemoteTimersRef.current = {};
       setTypingUsers({});
+      setMemberReadAt([]);
       if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
       void client.removeChannel(channel);
     };
@@ -640,10 +648,12 @@ export default function App() {
           <div className="messages-scroll">
             {messages.length === 0 ? <div className="empty-chat"><span>✳</span><b>This is the beginning</b><p>Say hello and get the conversation going.</p></div> : messages.map(m => {
               const mine = m.sender_id === userId;
+              const readMembers = memberReadAt.filter(member => member.user_id !== userId && member.last_read_at && new Date(member.last_read_at).getTime() >= new Date(m.created_at).getTime());
+              const receipt = active.type === "group" ? (readMembers.length ? `Seen by ${readMembers.length}` : "Sent") : (readMembers.length ? "Seen" : "Sent");
               return <div className={`message-line ${mine ? "mine" : ""}`} key={m.id}>
                 {!mine && <Avatar profile={m.sender} size="sm" />}
                 <div className="message-content">
-                  <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}</time></div>
+                  <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
                   <div className="message-with-menu">
                     <div className={`bubble ${mine ? "mine" : ""}`}>
                       {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
