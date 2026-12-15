@@ -975,7 +975,7 @@ export default function App() {
                 <div className="message-content">
                   <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{m.edited_at && <span className="message-edited"> · Edited</span>}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
                   <div className="message-with-menu">
-                    <div className={`bubble ${mine ? "mine" : ""}`}>
+                    <div className={`bubble ${mine ? "mine" : ""} ${m.deleted_for_everyone ? "bubble-deleted" : ""}`}>
                       {editingMessageId === m.id ? <div className="message-edit-form">
                         <textarea className="message-edit-input" value={editDraft} onChange={e => setEditDraft(e.target.value)} rows={3} autoFocus aria-label="Edit message" />
                         <div className="message-edit-actions">
@@ -1012,13 +1012,13 @@ export default function App() {
             <div ref={bottomRef} />
           </div>
           <form className="composer-wrap" onSubmit={sendMessage}>
-            {replyTo && <div className="reply-composer"><div><b>Replying to {replyTo.sender_id === userId ? "yourself" : replyTo.sender?.display_name || "message"}</b><span>{replyTo.deleted_for_everyone ? "This message was deleted" : replyTo.content || (replyTo.media_url ? "Attachment" : "Message")}</span></div><button type="button" className="icon-button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={16} /></button></div>}
+            {replyTo && <div className="reply-composer"><span className="reply-composer-icon"><Reply size={15} /></span><div><small>REPLYING TO {replyTo.sender_id === userId ? "YOURSELF" : (replyTo.sender?.display_name || "MESSAGE").toUpperCase()}</small><b>{replyTo.deleted_for_everyone ? "This message was deleted" : replyTo.content || (replyTo.media_url ? "Attachment" : "Message")}</b></div><button type="button" className="icon-button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={16} /></button></div>}
             {file && <div className="attachment-chip"><Paperclip size={14} />{file.name}{file.type.startsWith("audio/") && voicePreviewUrl && <audio controls src={voicePreviewUrl} className="voice-preview" />}<button type="button" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={14} /></button></div>}
             <div className="composer">
               <button type="button" className="attach-button" title="Attach photo or video" onClick={() => fileRef.current?.click()} disabled={busy || isRecording}><Paperclip size={19} /></button>
               <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={e => setFile(e.target.files?.[0] || null)} />
               <button type="button" className={isRecording ? "attach-button recording-button" : "attach-button"} title={isRecording ? "Stop recording" : "Record voice message"} disabled={busy || (!!file && !isRecording)} onClick={() => isRecording ? stopVoiceRecording() : void startVoiceRecording()}>{isRecording ? <Square size={17} /> : <Mic size={19} />}</button>
-              <input value={composer} onChange={e => handleComposerChange(e.target.value)} placeholder="Write a message…" />
+              <input aria-label="Write a message" value={composer} onChange={e => handleComposerChange(e.target.value)} placeholder="Write something nice…" />
               <button className="send-button" disabled={busy || isRecording || (!composer.trim() && !file)}><Send size={17} /></button>
             </div>
             <div className="composer-hint">Be kind. Your messages are for this conversation only.</div>
