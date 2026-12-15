@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
-  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square
+  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square, Pin
 } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
@@ -123,6 +123,7 @@ export default function App() {
   const [requests, setRequests] = useState<Friendship[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [pinnedMessageIds, setPinnedMessageIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [people, setPeople] = useState<Profile[]>([]);
   const [peopleQuery, setPeopleQuery] = useState("");
@@ -255,6 +256,13 @@ export default function App() {
     setConversations(list);
   }, [userId, notify]);
 
+  const loadPinnedMessages = useCallback(async (conversationId: string) => {
+    const { data, error } = await requireSupabase().from("message_pins")
+      .select("message_id").eq("conversation_id", conversationId).order("created_at", { ascending: false });
+    if (error) { notify(error.message); return; }
+    setPinnedMessageIds((data || []).map((row: { message_id: string }) => row.message_id));
+  }, [notify]);
+
   const loadMessages = useCallback(async (conversationId: string) => {
     const { data, error } = await requireSupabase().from("messages")
       .select("*, sender:profiles!messages_sender_id_fkey(*)")
@@ -339,6 +347,7 @@ export default function App() {
       if (!error && data) setMemberReadAt(data as Array<{ user_id: string; last_read_at: string | null }>);
     };
     void refreshReadReceipts();
+    void loadPinnedMessages(active.id);
     channel
       .on("broadcast", { event: "typing" }, ({ payload }) => {
         const senderId = String(payload?.user_id || "");
@@ -357,6 +366,7 @@ export default function App() {
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `conversation_id=eq.${active.id}` }, () => { void refreshReadReceipts(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => { void loadMessages(active.id); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_pins", filter: `conversation_id=eq.${active.id}` }, () => { void loadPinnedMessages(active.id); })
       .on("postgres_changes", {
         event: "*", schema: "public", table: "messages",
         filter: `conversation_id=eq.${active.id}`
@@ -379,10 +389,11 @@ export default function App() {
       setMemberReadAt([]);
       setReactionPickerFor(null);
       setMessageReactions({});
+      setPinnedMessageIds([]);
       if (typingStopTimerRef.current) window.clearTimeout(typingStopTimerRef.current);
       void client.removeChannel(channel);
     };
-  }, [userId, active?.id, loadMessages, loadConversations, notify]);
+  }, [userId, active?.id, loadMessages, loadConversations, loadPinnedMessages, notify]);
 
   useEffect(() => { if (active) loadMessages(active.id); }, [active?.id, loadMessages]);
   useEffect(() => {
@@ -690,6 +701,22 @@ export default function App() {
     await loadMessages(message.conversation_id);
   }
 
+  async function togglePinnedMessage(message: Message) {
+    if (!active || !userId) return;
+    const isPinned = pinnedMessageIds.includes(message.id);
+    const result = isPinned
+      ? await requireSupabase().from("message_pins").delete().eq("message_id", message.id).eq("conversation_id", active.id)
+      : await requireSupabase().from("message_pins").insert({ message_id: message.id, conversation_id: active.id, pinned_by: userId });
+    if (result.error) { notify(result.error.message); return; }
+    setMenuMessage(null);
+    await loadPinnedMessages(active.id);
+    notify(isPinned ? "Message unpinned." : "Message pinned for everyone.");
+  }
+
+  function jumpToMessage(messageId: string) {
+    document.getElementById(`message-${messageId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   async function deleteForMe(m: Message) {
     const { error } = await requireSupabase().from("message_hidden").insert({ message_id: m.id, user_id: userId });
     if (error) notify(error.message); else { setMessages(prev => prev.filter(x => x.id !== m.id)); setMenuMessage(null); }
@@ -769,12 +796,13 @@ export default function App() {
             <div className="chat-heading"><b>{conversationTitle(active)}</b><small>{Object.keys(typingUsers).length ? `${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…` : active.type === "group" ? "Group conversation" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "Online" : lastSeenLabel(otherPerson(active)?.last_seen_at))}</small></div>
             <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
           </div>
+          {pinnedMessageIds.length > 0 && (() => { const pinned = messages.find(message => message.id === pinnedMessageIds[0]); return <button type="button" className="pinned-banner" onClick={() => pinned && jumpToMessage(pinned.id)}><span><Pin size={15} /> Pinned message</span><b>{pinned ? (pinned.deleted_for_everyone ? "This message was deleted" : pinned.content || (pinned.media_type?.startsWith("audio/") ? "Voice message" : pinned.media_url ? "Attachment" : "Message")) : "Pinned earlier in this conversation"}</b><small>{pinnedMessageIds.length} pinned</small></button>; })()}
           <div className="messages-scroll">
             {messages.length === 0 ? <div className="empty-chat"><span>✳</span><b>This is the beginning</b><p>Say hello and get the conversation going.</p></div> : messages.map(m => {
               const mine = m.sender_id === userId;
               const readMembers = memberReadAt.filter(member => member.user_id !== userId && member.last_read_at && new Date(member.last_read_at).getTime() >= new Date(m.created_at).getTime());
               const receipt = active.type === "group" ? (readMembers.length ? `Seen by ${readMembers.length}` : "Sent") : (readMembers.length ? "Seen" : "Sent");
-              return <div className={`message-line ${mine ? "mine" : ""}`} key={m.id}>
+              return <div className={`message-line ${mine ? "mine" : ""}`} id={`message-${m.id}`} key={m.id}>
                 {!mine && <Avatar profile={m.sender} size="sm" />}
                 <div className="message-content">
                   <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{m.edited_at && <span className="message-edited"> · Edited</span>}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
@@ -799,6 +827,7 @@ export default function App() {
                       <button className="icon-button tiny-button" onClick={() => setMenuMessage(menuMessage === m.id ? null : m.id)}><MoreHorizontal size={15} /></button>
                       {reactionPickerFor === m.id && <div className="reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => void toggleReaction(m, emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}</div>}
                       {menuMessage === m.id && <div className="message-menu">
+                        {!m.deleted_for_everyone && <button onClick={() => void togglePinnedMessage(m)}><Pin size={14} /> {pinnedMessageIds.includes(m.id) ? "Unpin message" : "Pin message"}</button> }
                         <button onClick={() => { setReplyTo(m); setMenuMessage(null); }}><Reply size={14} /> Reply</button>
                         {mine && !!m.content && !m.deleted_for_everyone && <button onClick={() => beginEdit(m)}><Pencil size={14} /> Edit message</button>}
                         <button onClick={() => deleteForMe(m)}><Trash2 size={14} /> Delete for me</button>
