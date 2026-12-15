@@ -38,3 +38,6 @@
 
 /* Message read receipts */
 .message-receipt{font-size:11px;color:var(--muted,#8b91a5);white-space:nowrap;}
+
+/* Message replies */
+.reply-composer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;margin:0 0 8px;border-left:3px solid var(--accent,#8b7cff);border-radius:8px;background:var(--surface-2,rgba(128,128,128,.12));}.reply-composer>div,.reply-quote{display:flex;flex-direction:column;gap:3px;min-width:0;}.reply-composer b,.reply-quote b{font-size:12px;}.reply-composer span,.reply-quote span{font-size:12px;opacity:.78;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}.reply-quote{padding:6px 9px;margin-bottom:7px;border-left:3px solid var(--accent,#8b7cff);border-radius:5px;background:rgba(0,0,0,.08);max-width:100%;}.bubble{min-width:0;}
