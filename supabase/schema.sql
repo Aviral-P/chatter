@@ -70,6 +70,16 @@ create table if not exists public.message_reactions (
 );
 create index if not exists message_reactions_message_idx on public.message_reactions(message_id);
 
+create table if not exists public.message_pins (
+  message_id uuid primary key references public.messages(id) on delete cascade,
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  pinned_by uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  constraint message_pins_message_conversation_unique unique(message_id, conversation_id)
+);
+create index if not exists message_pins_conversation_created_idx on public.message_pins(conversation_id, created_at desc);
+
+
 create or replace function public.is_conversation_member(cid uuid)
 returns boolean language sql stable security definer set search_path=public
 as $$ select exists(select 1 from public.conversation_members where conversation_id=cid and user_id=auth.uid()) $$;
@@ -127,6 +137,7 @@ alter table public.conversation_members enable row level security;
 alter table public.messages enable row level security;
 alter table public.message_hidden enable row level security;
 alter table public.message_reactions enable row level security;
+alter table public.message_pins enable row level security;
 
 create policy "profiles visible to signed in users" on public.profiles for select to authenticated using(true);
 create policy "users insert own profile" on public.profiles for insert to authenticated with check(id=auth.uid());
@@ -167,9 +178,22 @@ create policy "users remove own message reactions" on public.message_reactions
   for delete to authenticated using (user_id=auth.uid());
 grant select, insert, update, delete on public.message_reactions to authenticated;
 
+create policy "members read pinned messages" on public.message_pins for select to authenticated
+  using (public.is_conversation_member(conversation_id));
+create policy "members pin messages" on public.message_pins for insert to authenticated
+  with check (pinned_by=auth.uid() and public.is_conversation_member(conversation_id)
+    and exists(select 1 from public.messages m where m.id=message_id and m.conversation_id=conversation_id and m.deleted_for_everyone=false));
+create policy "members unpin messages" on public.message_pins for delete to authenticated
+  using (public.is_conversation_member(conversation_id));
+grant select, insert, delete on public.message_pins to authenticated;
+
+
 do $ begin
   if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_reactions') then
     alter publication supabase_realtime add table public.message_reactions;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_pins') then
+    alter publication supabase_realtime add table public.message_pins;
   end if;
 end $;
 
