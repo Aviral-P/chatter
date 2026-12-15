@@ -119,6 +119,7 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [tab, setTab] = useState<Tab>("chats");
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
   const [friends, setFriends] = useState<Profile[]>([]);
   const [requests, setRequests] = useState<Friendship[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
@@ -264,10 +265,17 @@ export default function App() {
     const list = (data || []).map((x: any) => x.conversations).filter(Boolean) as Conversation[];
     const ids = list.map(x => x.id);
     if (ids.length) {
-      const [{ data: last }, { data: memberships }] = await Promise.all([
+      const [{ data: last }, { data: memberships }, { data: unreadRows, error: unreadError }] = await Promise.all([
         client.from("messages").select("*").in("conversation_id", ids).order("created_at", { ascending: false }),
-        client.from("conversation_members").select("conversation_id,user_id").in("conversation_id", ids)
+        client.from("conversation_members").select("conversation_id,user_id").in("conversation_id", ids),
+        client.rpc("get_unread_message_counts")
       ]);
+      if (unreadError) {
+        notify(unreadError.message);
+        setUnreadCounts({});
+      } else {
+        setUnreadCounts(Object.fromEntries((unreadRows || []).map((row: { conversation_id: string; unread_count: number | string }) => [row.conversation_id, Number(row.unread_count)])));
+      }
       const byId = new Map<string, Message>();
       (last || []).forEach((m: Message) => { if (!byId.has(m.conversation_id)) byId.set(m.conversation_id, m); });
       const peers = new Map<string, string>();
@@ -275,6 +283,8 @@ export default function App() {
         if (m.user_id !== userId) peers.set(m.conversation_id, m.user_id);
       });
       list.forEach(c => { c.last_message = byId.get(c.id) || null; c.other_user_id = peers.get(c.id) || null; });
+    } else {
+      setUnreadCounts({});
     }
     list.sort((a, b) => new Date(b.last_message?.created_at || b.created_at).getTime() - new Date(a.last_message?.created_at || a.created_at).getTime());
     // Refreshing the sidebar must never change the user's current selection.
@@ -490,8 +500,10 @@ export default function App() {
 
   async function openConversation(c: Conversation) {
     setActive(c); setMobileChat(true); setMenuMessage(null); setReplyTo(null);
+    setUnreadCounts(previous => ({ ...previous, [c.id]: 0 }));
     await requireSupabase().from("conversation_members").update({ last_read_at: new Date().toISOString() })
       .eq("conversation_id", c.id).eq("user_id", userId);
+    void loadConversations();
   }
 
   async function startDM(friend: Profile) {
@@ -889,6 +901,7 @@ export default function App() {
               {c.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={p} online={!!p && onlineUsers.has(p.id)} />}
               <span className="conversation-copy"><span className="row-title">{conversationTitle(c)}</span><span className="row-preview">{last?.deleted_for_everyone ? "Message deleted" : last?.content || (last?.media_url ? "Shared an attachment" : "Start a conversation")}</span></span>
               <span className="row-time">{dateLabel(last?.created_at || c.created_at)}</span>
+              {(c.id !== active?.id && (unreadCounts[c.id] || 0) > 0) && <span className="unread-badge" aria-label={`${unreadCounts[c.id]} unread messages`}>{unreadCounts[c.id] > 99 ? "99+" : unreadCounts[c.id]}</span>}
             </button>;
           }) : <Empty title="No conversations yet" text="Find a friend and say hello." action="Find friends" onClick={() => setFriendOpen(true)} />)}
           {tab === "friends" && (filteredFriends.length ? filteredFriends.map(p => <div className="friend-row" key={p.id}><Avatar profile={p} online={onlineUsers.has(p.id)} /><span className="friend-copy"><b>{p.display_name}</b><small>{onlineUsers.has(p.id) ? "Online" : lastSeenLabel(p.last_seen_at)}</small></span><button className="icon-button" title="Message" onClick={() => startDM(p)}><MessageCircle size={17} /></button></div>) : <Empty title="No friends found" text="Search for people by username or email." action="Find people" onClick={() => setFriendOpen(true)} />)}
