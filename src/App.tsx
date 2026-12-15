@@ -424,6 +424,7 @@ export default function App() {
     const channel = client.channel(`user-updates-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, () => { loadFriends(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "conversation_members", filter: `user_id=eq.${userId}` }, () => { loadConversations(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => { loadConversations(); })
       .subscribe();
     return () => { void client.removeChannel(channel); };
   }, [userId, loadFriends, loadConversations]);
