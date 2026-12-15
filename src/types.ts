@@ -23,6 +23,8 @@ export type Message = {
   sender_id: string;
   content: string | null;
   media_url: string | null;
+  media_path?: string | null;
+  signed_media_url?: string | null;
   media_type: string | null;
   deleted_for_everyone: boolean;
   reply_to_id?: string | null;
