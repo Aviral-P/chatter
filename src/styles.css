@@ -108,3 +108,11 @@
 .recording-button{color:#ff777f!important;background:#3a202b!important;animation:recording-pulse 1.2s ease-in-out infinite}
 @keyframes recording-pulse{50%{box-shadow:0 0 0 5px #ff667522}}
 .attachment-chip{flex-wrap:wrap}
+
+
+/* Shared pinned-message banner */
+.pinned-banner{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:9px 18px;border:0;border-bottom:1px solid var(--border,#27334b);background:rgba(113,96,213,.10);color:inherit;text-align:left;cursor:pointer}
+.pinned-banner>span{display:flex;align-items:center;gap:7px;color:#a99cff;font-size:12px;font-weight:700;white-space:nowrap}
+.pinned-banner>b{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:500}
+.pinned-banner>small{color:#8994ac;font-size:10px;white-space:nowrap}
+.message-line[id^="message-"]{scroll-margin:100px}
