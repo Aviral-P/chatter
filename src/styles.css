@@ -544,3 +544,48 @@ h1,h2,h3,.brand,.sidebar-intro h2,.welcome-panel h2,.auth-form-wrap h2,.modal-he
   .auth-art::before{width:110px;height:110px;right:-35px}
   .auth-art::after{width:70px;height:70px}
 }
+
+
+/* Palette correction: ditch the default violet SaaS look */
+:root{
+  --page:#fff7e8;--topbar:#ffcf9f;--sidebar:#b9e8df;--panel:#fffdf4;--panel-2:#ffe4bd;
+  --surface:#fffdf4;--surface-2:#ffe4bd;--text:#24251f;--muted:#55594e;--subtle:#777b6c;
+  --border:#24251f;--accent:#087f78;--accent-strong:#05665f;--accent-soft:#c9eee4;
+  --coral:#f15b43;--mint:#00a987;--shadow:5px 5px 0 #24251f;
+  --bubble-in:#bcebd8;--input-bg:#fffdf4;--hover:#ffe0b0;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#1e2927;--topbar:#293b35;--sidebar:#293b35;--panel:#344940;--panel-2:#40594d;
+  --surface:#344940;--surface-2:#40594d;--text:#fff5df;--muted:#d4dfc9;--subtle:#a8b9a9;
+  --border:#111d19;--accent:#65dfbd;--accent-strong:#8aebc9;--accent-soft:#315e50;
+  --coral:#ff8065;--mint:#65dfbd;--shadow:5px 5px 0 #111d19;
+  --bubble-in:#365f51;--input-bg:#263a33;--hover:#40594d;
+}
+.brand-mark,.group-avatar,.welcome-icon{background:#f15b43!important}
+.button.primary,.send-button{background:#ff765e!important}
+.composer .send-button{background:#ffd34f!important}
+.attach-button{background:#65dfbd!important}
+.button.secondary,.theme-toggle{background:#65dfbd;color:#20251f}
+.tabs button.selected{background:#ffd34f;color:#24251f}
+.conversation-row.active{background:var(--accent-soft);border-color:var(--border);box-shadow:3px 3px 0 var(--border)}
+.chat-panel{background:var(--page)!important}
+.auth-art{
+  background:#ffcf55!important;border-right:3px solid #24251f;
+  color:#24251f;
+}
+.auth-art-copy p,.auth-foot{color:#343528}
+.auth-art-copy h1 em{color:#f15b43}
+.auth-art::before{background:#65dfbd}
+.auth-art::after{background:#f15b43}
+.auth-art-copy .eyebrow{background:#65dfbd}
+.welcome-panel{background:#ffd34f}
+:root[data-theme="dark"] .welcome-panel{background:#40594d}
+.welcome-panel::after{background:#ff8065}
+.empty-chat>span,.empty-list-icon{background:#ffd34f}
+.reaction-chip,.message-actions .icon-button{background:#ffd34f;color:#24251f}
+.reaction-chip.selected{background:#ff8065}
+.pinned-banner{background:var(--accent-soft)}
+.profile-chip:hover,.my-profile:hover{background:var(--hover)}
+:root[data-theme="dark"] .auth-art{background:#ffcf55!important;color:#24251f}
+:root[data-theme="dark"] .auth-art-copy p,:root[data-theme="dark"] .auth-foot{color:#343528}
