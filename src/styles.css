@@ -688,3 +688,9 @@ h1,h2,h3,.brand,.sidebar-intro h2,.welcome-panel h2,.auth-form-wrap h2,.modal-he
  .loading-mascot{width:96px;height:96px}
 }
 @media(prefers-reduced-motion:reduce){.auth-mascot,.loading-mascot{animation:none}}
+
+
+/* Disappearing-message controls */
+.disappearing-control{display:flex;align-items:center;gap:6px;padding:7px 9px;border:2px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:2px 2px 0 var(--border);color:var(--muted);font-size:12px;flex:none}
+.disappearing-control select{max-width:116px;border:0;outline:0;background:transparent;color:var(--text);font:800 11px 'Nunito',sans-serif;cursor:pointer}
+@media(max-width:650px){.disappearing-control{padding:6px;gap:3px}.disappearing-control select{max-width:88px;font-size:10px}}
