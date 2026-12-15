@@ -193,9 +193,11 @@ export default function App() {
       list.forEach(c => { c.last_message = byId.get(c.id) || null; c.other_user_id = peers.get(c.id) || null; });
     }
     list.sort((a, b) => new Date(b.last_message?.created_at || b.created_at).getTime() - new Date(a.last_message?.created_at || a.created_at).getTime());
+    // Refreshing the sidebar must never change the user's current selection.
+    // Keeping this callback independent of active prevents stale async refreshes
+    // from switching the chat after the user has selected another contact.
     setConversations(list);
-    if (active) setActive(list.find(c => c.id === active.id) || active);
-  }, [userId, active, notify]);
+  }, [userId, notify]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
     const { data, error } = await requireSupabase().from("messages")
@@ -266,11 +268,13 @@ export default function App() {
   async function startDM(friend: Profile) {
     const { data, error } = await requireSupabase().rpc("get_or_create_dm", { other_user: friend.id });
     if (error) { notify(error.message); return; }
-    await loadConversations();
-    const c = conversations.find(x => x.id === data) || {
-      id: data as string, type: "direct" as const, name: null, created_at: new Date().toISOString(), other_user_id: friend.id
-    };
-    setActive(c); setMobileChat(true);
+    const { data: conversation, error: conversationError } = await requireSupabase()
+      .from("conversations").select("*").eq("id", data).single();
+    if (conversationError) { notify(conversationError.message); return; }
+    const selected = { ...(conversation as Conversation), other_user_id: friend.id };
+    setActive(selected);
+    setMobileChat(true);
+    void loadConversations();
   }
 
   async function searchPeople(e?: FormEvent) {
