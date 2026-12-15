@@ -127,6 +127,9 @@ export default function App() {
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
   const [forwardTargetId, setForwardTargetId] = useState("");
   const [search, setSearch] = useState("");
+  const [messageSearchOpen, setMessageSearchOpen] = useState(false);
+  const [messageSearchQuery, setMessageSearchQuery] = useState("");
+  const [messageSearchIndex, setMessageSearchIndex] = useState(0);
   const [people, setPeople] = useState<Profile[]>([]);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [composer, setComposer] = useState("");
@@ -168,6 +171,24 @@ export default function App() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const db = supabase;
+  const messageSearchResults = useMemo(() => {
+    const query = messageSearchQuery.trim().toLocaleLowerCase();
+    if (!query) return [];
+    return messages.filter(message => !message.deleted_for_everyone && (message.content || "").toLocaleLowerCase().includes(query));
+  }, [messages, messageSearchQuery]);
+
+  useEffect(() => { setMessageSearchIndex(0); }, [messageSearchQuery, active?.id]);
+
+  useEffect(() => {
+    const match = messageSearchResults[messageSearchIndex];
+    if (!messageSearchOpen || !match) return;
+    document.getElementById(`message-${match.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [messageSearchOpen, messageSearchResults, messageSearchIndex]);
+
+  const moveMessageSearch = (direction: number) => {
+    if (!messageSearchResults.length) return;
+    setMessageSearchIndex(index => (index + direction + messageSearchResults.length) % messageSearchResults.length);
+  };
 
   useEffect(() => () => { if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop(); }, []);
 
@@ -823,15 +844,24 @@ export default function App() {
             <button className="icon-button mobile-back" onClick={() => setMobileChat(false)}><ArrowLeft size={18} /></button>
             {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} online={!!otherPerson(active) && onlineUsers.has(otherPerson(active)!.id)} />}
             <div className="chat-heading"><b>{conversationTitle(active)}</b><small>{Object.keys(typingUsers).length ? `${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…` : active.type === "group" ? "Group conversation" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "Online" : lastSeenLabel(otherPerson(active)?.last_seen_at))}</small></div>
+            <button className="icon-button" title="Search messages" aria-label="Search messages" onClick={() => { setMessageSearchOpen(open => !open); setMessageSearchQuery(""); setMessageSearchIndex(0); }}><Search size={18} /></button>
             <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
           </div>
+          {messageSearchOpen && <div className="message-search-bar">
+            <Search size={16} />
+            <input autoFocus value={messageSearchQuery} onChange={event => setMessageSearchQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); moveMessageSearch(event.shiftKey ? -1 : 1); } if (event.key === "Escape") { setMessageSearchOpen(false); setMessageSearchQuery(""); } }} placeholder="Search in this conversation…" aria-label="Search in this conversation" />
+            <span className="message-search-count">{messageSearchQuery.trim() ? (messageSearchResults.length ? `${messageSearchIndex + 1}/${messageSearchResults.length}` : "0 found") : "Type to search"}</span>
+            <button type="button" className="icon-button" title="Previous match" aria-label="Previous match" disabled={!messageSearchResults.length} onClick={() => moveMessageSearch(-1)}><ChevronDown size={16} className="search-prev" /></button>
+            <button type="button" className="icon-button" title="Next match" aria-label="Next match" disabled={!messageSearchResults.length} onClick={() => moveMessageSearch(1)}><ChevronDown size={16} /></button>
+            <button type="button" className="icon-button" title="Close search" aria-label="Close search" onClick={() => { setMessageSearchOpen(false); setMessageSearchQuery(""); }}><X size={16} /></button>
+          </div>}
           {pinnedMessageIds.length > 0 && (() => { const pinned = messages.find(message => message.id === pinnedMessageIds[0]); return <button type="button" className="pinned-banner" onClick={() => pinned && jumpToMessage(pinned.id)}><span><Pin size={15} /> Pinned message</span><b>{pinned ? (pinned.deleted_for_everyone ? "This message was deleted" : pinned.content || (pinned.media_type?.startsWith("audio/") ? "Voice message" : pinned.media_url ? "Attachment" : "Message")) : "Pinned earlier in this conversation"}</b><small>{pinnedMessageIds.length} pinned</small></button>; })()}
           <div className="messages-scroll">
             {messages.length === 0 ? <div className="empty-chat"><span>✳</span><b>This is the beginning</b><p>Say hello and get the conversation going.</p></div> : messages.map(m => {
               const mine = m.sender_id === userId;
               const readMembers = memberReadAt.filter(member => member.user_id !== userId && member.last_read_at && new Date(member.last_read_at).getTime() >= new Date(m.created_at).getTime());
               const receipt = active.type === "group" ? (readMembers.length ? `Seen by ${readMembers.length}` : "Sent") : (readMembers.length ? "Seen" : "Sent");
-              return <div className={`message-line ${mine ? "mine" : ""}`} id={`message-${m.id}`} key={m.id}>
+              return <div className={`message-line ${mine ? "mine" : ""} ${messageSearchResults.some(result => result.id === m.id) ? "message-search-match" : ""} ${messageSearchResults[messageSearchIndex]?.id === m.id && messageSearchOpen ? "message-search-current" : ""}`} id={`message-${m.id}`} key={m.id}>
                 {!mine && <Avatar profile={m.sender} size="sm" />}
                 <div className="message-content">
                   <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{m.edited_at && <span className="message-edited"> · Edited</span>}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
