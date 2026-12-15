@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip,
+  MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip, Clock,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
   Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square, Pin, Forward, Sun, Moon
 } from "lucide-react";
@@ -151,6 +151,8 @@ export default function App() {
   const [requests, setRequests] = useState<Friendship[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [disappearingMode, setDisappearingMode] = useState<"off" | "immediate" | "12h">("off");
+  const viewedMessageIdsRef = useRef<Set<string>>(new Set());
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [pinnedMessageIds, setPinnedMessageIds] = useState<string[]>([]);
@@ -352,9 +354,14 @@ export default function App() {
       .select("*, sender:profiles!messages_sender_id_fkey(*)")
       .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(50);
     if (error) { notify(error.message); return; }
-    const hidden = await client.from("message_hidden").select("message_id").eq("user_id", userId);
+    const ids = ((data || []) as Message[]).map(m => m.id);
+    const [hidden, views] = await Promise.all([
+      client.from("message_hidden").select("message_id").eq("user_id", userId),
+      ids.length ? client.from("message_views").select("message_id,expires_at").eq("user_id", userId).in("message_id", ids) : Promise.resolve({ data: [] as Array<{ message_id: string; expires_at: string }> })
+    ]);
     const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
-    const visibleMessages = ((data || []) as Message[]).filter(m => !hiddenIds.has(m.id)).reverse();
+    const expiredIds = new Set((views.data || []).filter((x: { expires_at: string }) => new Date(x.expires_at).getTime() <= Date.now()).map((x: { message_id: string }) => x.message_id));
+    const visibleMessages = ((data || []) as Message[]).filter(m => !hiddenIds.has(m.id) && !expiredIds.has(m.id)).reverse();
     setMessages(visibleMessages);
     setHasOlderMessages((data || []).length === 50);
     const messageIds = visibleMessages.map(m => m.id);
@@ -476,6 +483,16 @@ export default function App() {
   }, [userId, loadFriends, loadConversations]);
 
   useEffect(() => {
+    viewedMessageIdsRef.current.clear();
+    setDisappearingMode("off");
+    if (!userId || !active?.id) return;
+    let cancelled = false;
+    void requireSupabase().from("conversation_disappearing_settings").select("mode").eq("conversation_id", active.id).maybeSingle()
+      .then(({ data, error }) => { if (!cancelled && !error) setDisappearingMode((data?.mode || "off") as "off" | "immediate" | "12h"); });
+    return () => { cancelled = true; };
+  }, [userId, active?.id]);
+
+  useEffect(() => {
     if (!userId || !active?.id) return;
     const client = requireSupabase();
     const channel = client.channel(`conversation-${active.id}`);
@@ -554,6 +571,42 @@ export default function App() {
     void markRead();
     return () => { cancelled = true; };
   }, [active?.id, userId, latestVisibleMessageId, notify]);
+  useEffect(() => {
+    if (!userId || !active?.id || disappearingMode === "off" || !messages.length) return;
+    const root = messagesScrollRef.current;
+    if (!root) return;
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.6) return;
+        const messageId = (entry.target as HTMLElement).dataset.messageId;
+        if (!messageId || viewedMessageIdsRef.current.has(messageId)) return;
+        viewedMessageIdsRef.current.add(messageId);
+        void requireSupabase().rpc("mark_message_viewed", { p_message_id: messageId }).then(({ data, error }) => {
+          if (error) { viewedMessageIdsRef.current.delete(messageId); notify(error.message); return; }
+          if (data) {
+            const delay = Math.max(0, new Date(data).getTime() - Date.now());
+            window.setTimeout(() => setMessages(previous => previous.filter(message => message.id !== messageId)), delay);
+          }
+        });
+      });
+    }, { root, threshold: [0.6] });
+    messages.forEach(message => {
+      if (message.sender_id === userId) return;
+      const element = document.getElementById(`message-${message.id}`);
+      if (element) { element.dataset.messageId = message.id; observer.observe(element); }
+    });
+    return () => observer.disconnect();
+  }, [messages, userId, active?.id, disappearingMode, notify]);
+
+  async function updateDisappearingMode(mode: "off" | "immediate" | "12h") {
+    if (!active || mode === disappearingMode) return;
+    const { error } = await requireSupabase().rpc("set_disappearing_mode", { p_conversation_id: active.id, p_mode: mode });
+    if (error) { notify(error.message); return; }
+    setDisappearingMode(mode);
+    viewedMessageIdsRef.current.clear();
+    notify(mode === "off" ? "Disappearing messages turned off." : mode === "immediate" ? "Messages will disappear after each person views them." : "Messages will disappear 12 hours after each person views them.");
+  }
+
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
   const friendMap = useMemo(() => new Map(friends.map(p => [p.id, p])), [friends]);
@@ -979,6 +1032,7 @@ export default function App() {
             <button className="icon-button mobile-back" onClick={() => setMobileChat(false)}><ArrowLeft size={18} /></button>
             {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} online={!!otherPerson(active) && onlineUsers.has(otherPerson(active)!.id)} />}
             <div className="chat-heading"><b>{conversationTitle(active)}</b><small className={Object.keys(typingUsers).length ? "presence-typing" : active.type === "group" ? "presence-group" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "presence-online" : "presence-offline")}>{Object.keys(typingUsers).length ? <><i />{`${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…`}</> : active.type === "group" ? <><i />Group conversation</> : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? <><i />Online</> : <><i />{lastSeenLabel(otherPerson(active)?.last_seen_at)}</>)}</small></div>
+            <label className="disappearing-control" title="Disappearing messages"><Clock size={16} /><select aria-label="Disappearing messages" value={disappearingMode} onChange={event => void updateDisappearingMode(event.target.value as "off" | "immediate" | "12h")}><option value="off">Keep messages</option><option value="immediate">After viewing</option><option value="12h">After 12 hours</option></select></label>
             <button className="icon-button" title="Search messages" aria-label="Search messages" onClick={() => { setMessageSearchOpen(open => !open); setMessageSearchQuery(""); setMessageSearchIndex(0); }}><Search size={18} /></button>
             <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
           </div>
