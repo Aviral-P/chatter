@@ -123,6 +123,8 @@ export default function App() {
   const [requests, setRequests] = useState<Friendship[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [pinnedMessageIds, setPinnedMessageIds] = useState<string[]>([]);
   const [forwardingMessage, setForwardingMessage] = useState<Message | null>(null);
   const [forwardTargetId, setForwardTargetId] = useState("");
@@ -169,6 +171,8 @@ export default function App() {
   const typingRemoteTimersRef = useRef<Record<string, number>>({});
   const typingLastSentRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesScrollRef = useRef<HTMLDivElement>(null);
+  const preserveScrollHeightRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const db = supabase;
   const messageSearchResults = useMemo(() => {
@@ -287,17 +291,19 @@ export default function App() {
   }, [notify]);
 
   const loadMessages = useCallback(async (conversationId: string) => {
-    const { data, error } = await requireSupabase().from("messages")
+    const client = requireSupabase();
+    const { data, error } = await client.from("messages")
       .select("*, sender:profiles!messages_sender_id_fkey(*)")
-      .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
+      .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(50);
     if (error) { notify(error.message); return; }
-    const hidden = await requireSupabase().from("message_hidden").select("message_id").eq("user_id", userId);
+    const hidden = await client.from("message_hidden").select("message_id").eq("user_id", userId);
     const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
-    const visibleMessages = ((data || []) as Message[]).filter(m => !hiddenIds.has(m.id));
+    const visibleMessages = ((data || []) as Message[]).filter(m => !hiddenIds.has(m.id)).reverse();
     setMessages(visibleMessages);
+    setHasOlderMessages((data || []).length === 50);
     const messageIds = visibleMessages.map(m => m.id);
     if (!messageIds.length) { setMessageReactions({}); return; }
-    const { data: reactionRows, error: reactionError } = await requireSupabase().from("message_reactions").select("message_id,user_id,emoji").in("message_id", messageIds);
+    const { data: reactionRows, error: reactionError } = await client.from("message_reactions").select("message_id,user_id,emoji").in("message_id", messageIds);
     if (reactionError) { notify(reactionError.message); return; }
     const grouped: Record<string, MessageReaction[]> = {};
     (reactionRows || []).forEach((row: { message_id: string; user_id: string; emoji: string }) => {
@@ -309,6 +315,58 @@ export default function App() {
     });
     setMessageReactions(grouped);
   }, [userId, notify]);
+
+  async function loadOlderMessages() {
+    if (!active || !hasOlderMessages || loadingOlderMessages || !messages.length) return;
+    const oldest = messages[0];
+    const scrollElement = messagesScrollRef.current;
+    preserveScrollHeightRef.current = scrollElement?.scrollHeight ?? null;
+    setLoadingOlderMessages(true);
+    try {
+      const client = requireSupabase();
+      const { data, error } = await client.from("messages")
+        .select("*, sender:profiles!messages_sender_id_fkey(*)")
+        .eq("conversation_id", active.id).lt("created_at", oldest.created_at)
+        .order("created_at", { ascending: false }).limit(50);
+      if (error) throw error;
+      const hidden = await client.from("message_hidden").select("message_id").eq("user_id", userId);
+      const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
+      const older = ((data || []) as Message[]).filter(message => !hiddenIds.has(message.id)).reverse();
+      setHasOlderMessages((data || []).length === 50);
+      if (older.length) {
+        const ids = older.map(message => message.id);
+        const { data: reactions, error: reactionError } = await client.from("message_reactions")
+          .select("message_id,user_id,emoji").in("message_id", ids);
+        if (reactionError) throw reactionError;
+        const additions: Record<string, MessageReaction[]> = {};
+        (reactions || []).forEach((row: { message_id: string; user_id: string; emoji: string }) => {
+          const list = additions[row.message_id] || [];
+          let item = list.find(reaction => reaction.emoji === row.emoji);
+          if (!item) { item = { emoji: row.emoji, user_ids: [] }; list.push(item); }
+          item.user_ids.push(row.user_id);
+          additions[row.message_id] = list;
+        });
+        setMessageReactions(previous => ({ ...previous, ...additions }));
+        setMessages(previous => [...older, ...previous]);
+      } else {
+        preserveScrollHeightRef.current = null;
+      }
+    } catch (error) {
+      preserveScrollHeightRef.current = null;
+      notify(error instanceof Error ? error.message : "Couldn't load older messages.");
+    } finally {
+      setLoadingOlderMessages(false);
+    }
+  }
+
+  useEffect(() => {
+    const previousHeight = preserveScrollHeightRef.current;
+    const element = messagesScrollRef.current;
+    if (previousHeight !== null && element) {
+      element.scrollTop += element.scrollHeight - previousHeight;
+      preserveScrollHeightRef.current = null;
+    }
+  }, [messages]);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !db) { setSessionReady(true); return; }
@@ -856,7 +914,7 @@ export default function App() {
             <button type="button" className="icon-button" title="Close search" aria-label="Close search" onClick={() => { setMessageSearchOpen(false); setMessageSearchQuery(""); }}><X size={16} /></button>
           </div>}
           {pinnedMessageIds.length > 0 && (() => { const pinned = messages.find(message => message.id === pinnedMessageIds[0]); return <button type="button" className="pinned-banner" onClick={() => pinned && jumpToMessage(pinned.id)}><span><Pin size={15} /> Pinned message</span><b>{pinned ? (pinned.deleted_for_everyone ? "This message was deleted" : pinned.content || (pinned.media_type?.startsWith("audio/") ? "Voice message" : pinned.media_url ? "Attachment" : "Message")) : "Pinned earlier in this conversation"}</b><small>{pinnedMessageIds.length} pinned</small></button>; })()}
-          <div className="messages-scroll">
+          <div className="messages-scroll" ref={messagesScrollRef}>\n            {hasOlderMessages && <div className="older-messages-control"><button type="button" className="button secondary small" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages ? "Loading older messages…" : "Load older messages"}</button></div>}
             {messages.length === 0 ? <div className="empty-chat"><span>✳</span><b>This is the beginning</b><p>Say hello and get the conversation going.</p></div> : messages.map(m => {
               const mine = m.sender_id === userId;
               const readMembers = memberReadAt.filter(member => member.user_id !== userId && member.last_read_at && new Date(member.last_read_at).getTime() >= new Date(m.created_at).getTime());
