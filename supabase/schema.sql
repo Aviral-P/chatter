@@ -1,0 +1,163 @@
+-- CHATTER — Supabase schema
+-- Run this complete script in Supabase SQL Editor on a fresh project.
+create extension if not exists pgcrypto;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text unique,
+  username text unique not null check (char_length(username) between 3 and 20),
+  display_name text not null default 'New friend',
+  avatar_url text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.friendships (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references public.profiles(id) on delete cascade,
+  addressee_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check(status in ('pending','accepted','declined','blocked')),
+  created_at timestamptz not null default now(),
+  unique(requester_id, addressee_id),
+  check(requester_id <> addressee_id)
+);
+
+create table if not exists public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  type text not null check(type in ('direct','group')),
+  name text,
+  created_by uuid references public.profiles(id),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.conversation_members (
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  role text not null default 'member' check(role in ('admin','member')),
+  last_read_at timestamptz,
+  joined_at timestamptz not null default now(),
+  primary key(conversation_id,user_id)
+);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  sender_id uuid not null references public.profiles(id),
+  content text,
+  media_url text,
+  media_type text,
+  deleted_for_everyone boolean not null default false,
+  created_at timestamptz not null default now(),
+  check(content is not null or media_url is not null or deleted_for_everyone)
+);
+create index if not exists messages_conversation_created_idx on public.messages(conversation_id,created_at desc);
+
+create table if not exists public.message_hidden (
+  message_id uuid not null references public.messages(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key(message_id,user_id)
+);
+
+create or replace function public.is_conversation_member(cid uuid)
+returns boolean language sql stable security definer set search_path=public
+as $$ select exists(select 1 from public.conversation_members where conversation_id=cid and user_id=auth.uid()) $$;
+
+create or replace function public.is_friend(other uuid)
+returns boolean language sql stable security definer set search_path=public
+as $$ select exists(
+  select 1 from public.friendships where status='accepted'
+  and ((requester_id=auth.uid() and addressee_id=other) or (requester_id=other and addressee_id=auth.uid()))
+) $$;
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+declare base_username text;
+begin
+  base_username := lower(regexp_replace(coalesce(new.raw_user_meta_data->>'username',''), '[^a-zA-Z0-9_]', '', 'g'));
+  if base_username = '' then base_username := 'user_' || substr(new.id::text,1,8); end if;
+  insert into public.profiles(id,email,username,display_name)
+  values(new.id,new.email,base_username,coalesce(new.raw_user_meta_data->>'display_name',split_part(new.email,'@',1)))
+  on conflict(id) do nothing;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
+
+create or replace function public.search_profiles(term text)
+returns setof public.profiles language sql stable security definer set search_path=public
+as $$ select * from public.profiles where auth.uid() is not null and (username ilike term||'%' or email ilike term||'%') limit 20 $$;
+
+create or replace function public.get_or_create_dm(other_user uuid)
+returns uuid language plpgsql security definer set search_path=public
+as $$
+declare cid uuid;
+begin
+  if auth.uid() is null or other_user=auth.uid() or not public.is_friend(other_user) then
+    raise exception 'You can only message an accepted friend';
+  end if;
+  select c.id into cid from public.conversations c
+  join public.conversation_members a on a.conversation_id=c.id and a.user_id=auth.uid()
+  join public.conversation_members b on b.conversation_id=c.id and b.user_id=other_user
+  where c.type='direct' limit 1;
+  if cid is null then
+    insert into public.conversations(type,created_by) values('direct',auth.uid()) returning id into cid;
+    insert into public.conversation_members(conversation_id,user_id,role)
+    values(cid,auth.uid(),'member'),(cid,other_user,'member');
+  end if;
+  return cid;
+end $$;
+
+alter table public.profiles enable row level security;
+alter table public.friendships enable row level security;
+alter table public.conversations enable row level security;
+alter table public.conversation_members enable row level security;
+alter table public.messages enable row level security;
+alter table public.message_hidden enable row level security;
+
+create policy "profiles visible to signed in users" on public.profiles for select to authenticated using(true);
+create policy "users insert own profile" on public.profiles for insert to authenticated with check(id=auth.uid());
+create policy "users update own profile" on public.profiles for update to authenticated using(id=auth.uid()) with check(id=auth.uid());
+
+create policy "friendship participants read" on public.friendships for select to authenticated using(requester_id=auth.uid() or addressee_id=auth.uid());
+create policy "send friend request" on public.friendships for insert to authenticated with check(requester_id=auth.uid() and addressee_id<>auth.uid());
+create policy "recipient can respond" on public.friendships for update to authenticated using(addressee_id=auth.uid()) with check(addressee_id=auth.uid());
+
+create policy "members read conversations" on public.conversations for select to authenticated using(public.is_conversation_member(id));
+create policy "signed in users create conversations" on public.conversations for insert to authenticated with check(created_by=auth.uid());
+create policy "members read membership" on public.conversation_members for select to authenticated using(public.is_conversation_member(conversation_id));
+create policy "creator adds first member" on public.conversation_members for insert to authenticated
+  with check(user_id=auth.uid() or exists(select 1 from public.conversations c where c.id=conversation_id and c.created_by=auth.uid()));
+create policy "group admins add participants" on public.conversation_members for insert to authenticated
+  with check(exists(select 1 from public.conversation_members cm where cm.conversation_id=conversation_id and cm.user_id=auth.uid() and cm.role='admin'));
+create policy "users update own membership" on public.conversation_members for update to authenticated
+  using(user_id=auth.uid()) with check(user_id=auth.uid());
+
+create policy "members read messages" on public.messages for select to authenticated using(public.is_conversation_member(conversation_id));
+create policy "members send messages" on public.messages for insert to authenticated
+  with check(sender_id=auth.uid() and public.is_conversation_member(conversation_id));
+create policy "sender deletes for everyone" on public.messages for update to authenticated
+  using(sender_id=auth.uid() and public.is_conversation_member(conversation_id))
+  with check(sender_id=auth.uid() and public.is_conversation_member(conversation_id));
+
+create policy "users read own hidden messages" on public.message_hidden for select to authenticated using(user_id=auth.uid());
+create policy "users hide messages for self" on public.message_hidden for insert to authenticated
+  with check(user_id=auth.uid() and exists(select 1 from public.messages m where m.id=message_id and public.is_conversation_member(m.conversation_id)));
+
+grant execute on function public.search_profiles(text) to authenticated;
+grant execute on function public.get_or_create_dm(uuid) to authenticated;
+
+-- Storage buckets: public URLs are used for simple avatar/media previews.
+insert into storage.buckets(id,name,public)
+values('avatars','avatars',true),('chat-media','chat-media',true)
+on conflict(id) do update set public=true;
+
+create policy "authenticated upload avatars" on storage.objects for insert to authenticated
+  with check(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy "authenticated update own avatars" on storage.objects for update to authenticated
+  using(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text)
+  with check(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy "authenticated upload chat media" on storage.objects for insert to authenticated
+  with check(bucket_id='chat-media' and (storage.foldername(name))[1]=auth.uid()::text);
+
+-- After running this script, enable Realtime for public.messages in Database > Replication.

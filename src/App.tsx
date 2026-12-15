@@ -1,0 +1,473 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  MessageCircle, Users, UserPlus, Search, Settings, LogOut, Plus, Send, Paperclip,
+  Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
+  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff
+} from "lucide-react";
+import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
+import type { Conversation, Friendship, Message, Profile } from "./types";
+
+type Tab = "chats" | "friends" | "requests";
+const initials = (s?: string | null) => (s || "?").trim().split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase();
+const time = (s?: string) => s ? new Date(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+const dateLabel = (s: string) => {
+  const d = new Date(s), today = new Date();
+  return d.toDateString() === today.toDateString() ? time(s) : d.toLocaleDateString([], { month: "short", day: "numeric" });
+};
+
+function Avatar({ profile, size = "md", online = false }: { profile?: Partial<Profile> | null; size?: "sm" | "md" | "lg"; online?: boolean }) {
+  const cls = size === "sm" ? "avatar avatar-sm" : size === "lg" ? "avatar avatar-lg" : "avatar";
+  return <span className={`${cls} avatar-wrap`}>
+    {profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : initials(profile?.display_name || profile?.username)}
+    {online && <i className="online-dot" />}
+  </span>;
+}
+
+function AuthScreen() {
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const db = requireSupabase();
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const f = new FormData(e.currentTarget);
+    const email = String(f.get("email") || "").trim();
+    const password = String(f.get("password") || "");
+    const validEmail = /^(?!.*\.\.)[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+$/i.test(email);
+    if (!validEmail) { setError("Enter a valid email address, such as name@example.com."); setBusy(false); return; }
+    if (password.length < 6) { setError("Password must be at least 6 characters long."); setBusy(false); return; }
+    try {
+      if (mode === "signup") {
+        const username = String(f.get("username")).trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+        const { data, error } = await db.auth.signUp({
+          email, password,
+          options: { data: { username, display_name: String(f.get("display_name")) } }
+        });
+        if (error) throw error;
+        if (!data.session) setNotice("Account created. Check your email to confirm, then sign in.");
+      } else {
+        const { error } = await db.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Authentication failed."); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="auth-layout">
+    <section className="auth-art">
+      <div className="brand"><span className="brand-mark">✳</span><span>chatter</span></div>
+      <div className="auth-art-copy">
+        <span className="eyebrow">YOUR PEOPLE, ONE PLACE</span>
+        <h1>Good friends.<br /><em>Great conversations.</em></h1>
+        <p>A little corner of the internet for your people. Messages, memories, photos and all the in-between moments.</p>
+        <div className="avatar-stack"><Avatar profile={{ display_name: "A" }} /><Avatar profile={{ display_name: "S" }} /><Avatar profile={{ display_name: "R" }} /><Avatar profile={{ display_name: "M" }} /><span>Your circle, all together.</span></div>
+      </div>
+      <div className="auth-foot">Private by design · Built for your circle</div>
+    </section>
+    <section className="auth-form-side">
+      <div className="auth-form-wrap">
+        <div className="brand mobile-brand"><span className="brand-mark">✳</span><span>chatter</span></div>
+        <span className="eyebrow">WELCOME TO CHATTER</span>
+        <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
+        <p className="subtext">{mode === "login" ? "Pick up right where you left off." : "Your people are just a message away."}</p>
+        <form onSubmit={submit} className="stack-form">
+          {mode === "signup" && <>
+            <label>Display name<input name="display_name" className="input" placeholder="What should friends call you?" required /></label>
+            <label>Username<input name="username" className="input" placeholder="e.g. aviral05" minLength={3} maxLength={20} pattern="[A-Za-z0-9_]+" required /></label>
+          </>}
+          <label>Email<input name="email" type="email" className="input" placeholder="you@example.com" autoComplete="email" required /></label>
+          <label>Password<div className="password-field"><input name="password" type={passwordVisible ? "text" : "password"} className="input" minLength={6} placeholder="At least 6 characters" autoComplete={mode === "login" ? "current-password" : "new-password"} required /><button className="password-toggle" type="button" aria-label={passwordVisible ? "Hide password" : "Show password"} aria-pressed={passwordVisible} onClick={() => setPasswordVisible(v => !v)}>{passwordVisible ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
+          <button className="button primary full" disabled={busy}>{busy ? <Loader2 className="spin" size={17} /> : null}{mode === "login" ? "Sign in" : "Create account"}</button>
+        </form>
+        {error && <p className="error-text">{error}</p>}{notice && <p className="success-text">{notice}</p>}
+        <p className="auth-switch">{mode === "login" ? "New to Chatter?" : "Already have an account?"} <button onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); setNotice(""); setPasswordVisible(false); }}>{mode === "login" ? "Create an account" : "Sign in"}</button></p>
+        <p className="tiny muted center">By continuing, you agree to be kind to your people. 💜</p>
+      </div>
+    </section>
+  </div>;
+}
+
+function SetupScreen() {
+  return <div className="setup-screen"><div className="setup-card">
+    <div className="brand"><span className="brand-mark">✳</span><span>chatter</span></div>
+    <span className="eyebrow">ONE-TIME SETUP</span><h2>Connect your Supabase project</h2>
+    <p className="subtext">The app source is ready. Connect a Supabase project to enable accounts, persistent chat history, realtime messaging and media storage.</p>
+    <ol className="setup-list"><li>Create a Supabase project.</li><li>Run <code>supabase/schema.sql</code> in the Supabase SQL Editor.</li><li>Copy <code>.env.example</code> to <code>.env</code> and add your Project URL and anon key.</li><li>Enable Realtime for the <code>messages</code> table in Database → Replication.</li><li>Set your Vercel URL in Supabase Auth → URL Configuration.</li></ol>
+    <a className="button primary inline-button" href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Open Supabase <span>↗</span></a>
+    <p className="tiny muted">Never expose a Supabase service-role key in frontend code.</p>
+  </div></div>;
+}
+
+export default function App() {
+  const [sessionReady, setSessionReady] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [tab, setTab] = useState<Tab>("chats");
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [friends, setFriends] = useState<Profile[]>([]);
+  const [requests, setRequests] = useState<Friendship[]>([]);
+  const [active, setActive] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [search, setSearch] = useState("");
+  const [people, setPeople] = useState<Profile[]>([]);
+  const [peopleQuery, setPeopleQuery] = useState("");
+  const [composer, setComposer] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState("");
+  const [mobileChat, setMobileChat] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [groupMembers, setGroupMembers] = useState<string[]>([]);
+  const [menuMessage, setMenuMessage] = useState<string | null>(null);
+  const [friendOpen, setFriendOpen] = useState(false);
+  const [friendSearch, setFriendSearch] = useState("");
+  const [profileName, setProfileName] = useState("");
+  const [profileUsername, setProfileUsername] = useState("");
+  const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const db = supabase;
+
+  const notify = useCallback((s: string) => { setToast(s); window.setTimeout(() => setToast(""), 3200); }, []);
+
+  const loadProfile = useCallback(async (id: string) => {
+    const client = requireSupabase();
+    let { data, error } = await client.from("profiles").select("*").eq("id", id).single();
+    if (error && error.code === "PGRST116") {
+      const { data: auth } = await client.auth.getUser();
+      const u = auth.user;
+      if (!u) return;
+      const username = String(u.user_metadata?.username || `user_${id.slice(0, 8)}`).toLowerCase();
+      const result = await client.from("profiles").upsert({
+        id, email: u.email, username, display_name: u.user_metadata?.display_name || u.email?.split("@")[0] || "New friend"
+      }, { onConflict: "id" }).select("*").single();
+      data = result.data;
+      error = result.error;
+    }
+    if (!error && data) {
+      setProfile(data as Profile); setProfileName(data.display_name); setProfileUsername(data.username);
+    } else if (error) notify(error.message);
+  }, [notify]);
+
+  const loadFriends = useCallback(async () => {
+    if (!userId) return;
+    const client = requireSupabase();
+    const { data, error } = await client.from("friendships").select("*")
+      .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`);
+    if (error) { notify(error.message); return; }
+    const accepted = (data || []).filter((x: Friendship) => x.status === "accepted");
+    const ids = accepted.map((x: Friendship) => x.requester_id === userId ? x.addressee_id : x.requester_id);
+    const incoming = (data || []).filter((x: Friendship) => x.status === "pending" && x.addressee_id === userId);
+    const profileIds = [...new Set([...ids, ...incoming.map((x: Friendship) => x.requester_id)])];
+    const { data: profiles } = profileIds.length ? await client.from("profiles").select("*").in("id", profileIds) : { data: [] };
+    const profileMap = new Map((profiles || []).map((p: Profile) => [p.id, p]));
+    setFriends(ids.map((id: string) => profileMap.get(id)).filter(Boolean) as Profile[]);
+    setRequests(incoming.map((r: Friendship) => ({ ...r, requester: profileMap.get(r.requester_id) })) as Friendship[]);
+  }, [userId, notify]);
+
+  const loadConversations = useCallback(async () => {
+    if (!userId) return;
+    const client = requireSupabase();
+    const { data, error } = await client.from("conversation_members")
+      .select("conversation_id, conversations(*)").eq("user_id", userId);
+    if (error) { notify(error.message); return; }
+    const list = (data || []).map((x: any) => x.conversations).filter(Boolean) as Conversation[];
+    const ids = list.map(x => x.id);
+    if (ids.length) {
+      const [{ data: last }, { data: memberships }] = await Promise.all([
+        client.from("messages").select("*").in("conversation_id", ids).order("created_at", { ascending: false }),
+        client.from("conversation_members").select("conversation_id,user_id").in("conversation_id", ids)
+      ]);
+      const byId = new Map<string, Message>();
+      (last || []).forEach((m: Message) => { if (!byId.has(m.conversation_id)) byId.set(m.conversation_id, m); });
+      const peers = new Map<string, string>();
+      (memberships || []).forEach((m: { conversation_id: string; user_id: string }) => {
+        if (m.user_id !== userId) peers.set(m.conversation_id, m.user_id);
+      });
+      list.forEach(c => { c.last_message = byId.get(c.id) || null; c.other_user_id = peers.get(c.id) || null; });
+    }
+    list.sort((a, b) => new Date(b.last_message?.created_at || b.created_at).getTime() - new Date(a.last_message?.created_at || a.created_at).getTime());
+    setConversations(list);
+    if (active) setActive(list.find(c => c.id === active.id) || active);
+  }, [userId, active, notify]);
+
+  const loadMessages = useCallback(async (conversationId: string) => {
+    const { data, error } = await requireSupabase().from("messages")
+      .select("*, sender:profiles!messages_sender_id_fkey(*)")
+      .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
+    if (error) { notify(error.message); return; }
+    const hidden = await requireSupabase().from("message_hidden").select("message_id").eq("user_id", userId);
+    const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
+    setMessages(((data || []) as Message[]).filter(m => !hiddenIds.has(m.id)));
+  }, [userId, notify]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !db) { setSessionReady(true); return; }
+    db.auth.getSession().then(({ data }) => {
+      setUserId(data.session?.user.id || null); setSessionReady(true);
+    });
+    const { data } = db.auth.onAuthStateChange((_event, session) => setUserId(session?.user.id || null));
+    return () => data.subscription.unsubscribe();
+  }, [db]);
+
+  useEffect(() => { if (userId) loadProfile(userId); else setProfile(null); }, [userId, loadProfile]);
+  useEffect(() => {
+    if (!userId) return;
+    loadFriends(); loadConversations();
+    const client = requireSupabase();
+    const channel = client.channel(`user-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, () => loadFriends())
+      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => { loadConversations(); if (active) loadMessages(active.id); })
+      .subscribe();
+    return () => { client.removeChannel(channel); };
+  }, [userId, loadFriends, loadConversations, loadMessages, active]);
+
+  useEffect(() => { if (active) loadMessages(active.id); }, [active?.id, loadMessages]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+
+  const friendMap = useMemo(() => new Map(friends.map(p => [p.id, p])), [friends]);
+  const otherPerson = (c: Conversation) => friends.find(p => p.id === c.other_user_id) || null;
+  const conversationTitle = (c: Conversation) => c.type === "group" ? c.name || "Untitled group" : otherPerson(c)?.display_name || "Direct message";
+
+  async function openConversation(c: Conversation) {
+    setActive(c); setMobileChat(true); setMenuMessage(null);
+    await requireSupabase().from("conversation_members").update({ last_read_at: new Date().toISOString() })
+      .eq("conversation_id", c.id).eq("user_id", userId);
+  }
+
+  async function startDM(friend: Profile) {
+    const { data, error } = await requireSupabase().rpc("get_or_create_dm", { other_user: friend.id });
+    if (error) { notify(error.message); return; }
+    await loadConversations();
+    const c = conversations.find(x => x.id === data) || {
+      id: data as string, type: "direct" as const, name: null, created_at: new Date().toISOString(), other_user_id: friend.id
+    };
+    setActive(c); setMobileChat(true);
+  }
+
+  async function searchPeople(e?: FormEvent) {
+    e?.preventDefault();
+    if (!friendSearch.trim()) return;
+    const { data, error } = await requireSupabase().rpc("search_profiles", { term: friendSearch.trim() });
+    if (error) { notify(error.message); return; }
+    setPeople((data || []).filter((p: Profile) => p.id !== userId) as Profile[]);
+  }
+
+  async function sendFriendRequest(p: Profile) {
+    const { data: existing } = await requireSupabase().from("friendships").select("*")
+      .or(`and(requester_id.eq.${userId},addressee_id.eq.${p.id}),and(requester_id.eq.${p.id},addressee_id.eq.${userId})`).maybeSingle();
+    if (existing) { notify(existing.status === "accepted" ? "You are already friends." : "A request already exists."); return; }
+    const { error } = await requireSupabase().from("friendships").insert({ requester_id: userId, addressee_id: p.id, status: "pending" });
+    notify(error ? error.message : `Request sent to ${p.display_name}.`);
+  }
+
+  async function respondRequest(r: Friendship, status: "accepted" | "declined") {
+    const { error } = await requireSupabase().from("friendships").update({ status }).eq("id", r.id);
+    if (error) notify(error.message); else { notify(status === "accepted" ? "Friend request accepted." : "Request declined."); loadFriends(); }
+  }
+
+  async function createGroup(e: FormEvent) {
+    e.preventDefault(); if (!groupName.trim()) return;
+    setBusy(true);
+    try {
+      const { data: c, error } = await requireSupabase().from("conversations")
+        .insert({ type: "group", name: groupName.trim(), created_by: userId }).select("*").single();
+      if (error) throw error;
+      const { error: ownerError } = await requireSupabase().from("conversation_members")
+        .insert({ conversation_id: c.id, user_id: userId, role: "admin" });
+      if (ownerError) throw ownerError;
+      if (groupMembers.length) {
+        const memberRows = groupMembers.map(id => ({ conversation_id: c.id, user_id: id, role: "member" }));
+        const { error: memberError } = await requireSupabase().from("conversation_members").insert(memberRows);
+        if (memberError) throw memberError;
+      }
+      setGroupOpen(false); setGroupName(""); setGroupMembers([]); await loadConversations();
+      setActive(c as Conversation); setMobileChat(true); notify("Group created.");
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not create group."); }
+    finally { setBusy(false); }
+  }
+
+  async function sendMessage(e?: FormEvent) {
+    e?.preventDefault(); if (!active || (!composer.trim() && !file)) return;
+    setBusy(true);
+    try {
+      let media_url: string | null = null, media_type: string | null = null;
+      if (file) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
+        const { error } = await requireSupabase().storage.from("chat-media").upload(path, file);
+        if (error) throw error;
+        media_url = requireSupabase().storage.from("chat-media").getPublicUrl(path).data.publicUrl;
+        media_type = file.type;
+      }
+      const { error } = await requireSupabase().from("messages").insert({
+        conversation_id: active.id, sender_id: userId, content: composer.trim() || null, media_url, media_type
+      });
+      if (error) throw error;
+      setComposer(""); setFile(null); if (fileRef.current) fileRef.current.value = "";
+      await loadMessages(active.id); await loadConversations();
+    } catch (e) { notify(e instanceof Error ? e.message : "Message could not be sent."); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteForMe(m: Message) {
+    const { error } = await requireSupabase().from("message_hidden").insert({ message_id: m.id, user_id: userId });
+    if (error) notify(error.message); else { setMessages(prev => prev.filter(x => x.id !== m.id)); setMenuMessage(null); }
+  }
+  async function deleteForEveryone(m: Message) {
+    if (!window.confirm("Delete this message for everyone in the conversation?")) return;
+    const { error } = await requireSupabase().from("messages").update({
+      deleted_for_everyone: true, content: null, media_url: null, media_type: null
+    }).eq("id", m.id).eq("sender_id", userId);
+    if (error) notify(error.message); else { await loadMessages(m.conversation_id); setMenuMessage(null); }
+  }
+
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault(); if (!profile) return;
+    setBusy(true);
+    try {
+      const patch: Partial<Profile> = { display_name: profileName.trim(), username: profileUsername.trim().toLowerCase() };
+      if (profileFile) {
+        const path = `${userId}/${crypto.randomUUID()}-${profileFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const { error } = await requireSupabase().storage.from("avatars").upload(path, profileFile);
+        if (error) throw error;
+        patch.avatar_url = requireSupabase().storage.from("avatars").getPublicUrl(path).data.publicUrl;
+      }
+      const { data, error } = await requireSupabase().from("profiles").update(patch).eq("id", userId).select("*").single();
+      if (error) throw error;
+      setProfile(data as Profile); setProfileOpen(false); notify("Profile updated.");
+    } catch (e) { notify(e instanceof Error ? e.message : "Could not save profile."); }
+    finally { setBusy(false); }
+  }
+
+  async function signOut() { await requireSupabase().auth.signOut(); setActive(null); setConversations([]); setMessages([]); }
+
+  if (!sessionReady) return <div className="loading-screen"><Loader2 className="spin" /> Loading Chatter…</div>;
+  if (!isSupabaseConfigured) return <SetupScreen />;
+  if (!userId || !profile) return <AuthScreen />;
+
+  const filteredConversations = conversations.filter(c => conversationTitle(c).toLowerCase().includes(search.toLowerCase()));
+  const filteredFriends = friends.filter(p => `${p.display_name} ${p.username}`.toLowerCase().includes(search.toLowerCase()));
+
+  return <div className="app-shell">
+    <header className="topbar">
+      <div className="brand"><span className="brand-mark">✳</span><span>chatter</span></div>
+      <div className="topbar-tag">your circle, connected</div>
+      <div className="topbar-actions">
+        <button className="button secondary desktop" onClick={() => setGroupOpen(true)}><Plus size={16} /> New group</button>
+        <button className="profile-chip" onClick={() => setProfileOpen(true)}><Avatar profile={profile} size="sm" /><span>{profile.display_name}</span><ChevronDown size={14} /></button>
+      </div>
+    </header>
+    <div className="workspace">
+      <aside className={`sidebar ${mobileChat ? "mobile-hidden" : ""} ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
+        <div className="search-wrap"><Search size={17} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search people or chats…" /></div>
+        <nav className="tabs">
+          <button className={tab === "chats" ? "selected" : ""} onClick={() => setTab("chats")}><MessageCircle size={16} /> Chats</button>
+          <button className={tab === "friends" ? "selected" : ""} onClick={() => setTab("friends")}><Users size={16} /> Friends</button>
+          <button className={tab === "requests" ? "selected" : ""} onClick={() => setTab("requests")}><Bell size={16} /> Requests{requests.length > 0 && <i className="count">{requests.length}</i>}</button>
+        </nav>
+        <div className="list-heading"><span>{tab === "chats" ? "RECENT CHATS" : tab === "friends" ? "YOUR FRIENDS" : "PENDING REQUESTS"}</span>{tab !== "requests" && <button onClick={() => tab === "friends" ? setFriendOpen(true) : setFriendOpen(true)}><Plus size={15} /> Add</button>}</div>
+        <div className="list-scroll">
+          {tab === "chats" && (filteredConversations.length ? filteredConversations.map(c => {
+            const p = otherPerson(c), last = c.last_message;
+            return <button key={c.id} className={`conversation-row ${active?.id === c.id ? "active" : ""}`} onClick={() => openConversation(c)}>
+              {c.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={p} />}
+              <span className="conversation-copy"><span className="row-title">{conversationTitle(c)}</span><span className="row-preview">{last?.deleted_for_everyone ? "Message deleted" : last?.content || (last?.media_url ? "Shared an attachment" : "Start a conversation")}</span></span>
+              <span className="row-time">{dateLabel(last?.created_at || c.created_at)}</span>
+            </button>;
+          }) : <Empty title="No conversations yet" text="Find a friend and say hello." action="Find friends" onClick={() => setFriendOpen(true)} />)}
+          {tab === "friends" && (filteredFriends.length ? filteredFriends.map(p => <div className="friend-row" key={p.id}><Avatar profile={p} /><span className="friend-copy"><b>{p.display_name}</b><small>@{p.username}</small></span><button className="icon-button" title="Message" onClick={() => startDM(p)}><MessageCircle size={17} /></button></div>) : <Empty title="No friends found" text="Search for people by username or email." action="Find people" onClick={() => setFriendOpen(true)} />)}
+          {tab === "requests" && (requests.length ? requests.map(r => <div className="request-row" key={r.id}><Avatar profile={r.requester} /><span className="friend-copy"><b>{r.requester?.display_name || "New friend"}</b><small>@{r.requester?.username || "user"}</small></span><button className="icon-button accept" onClick={() => respondRequest(r, "accepted")} title="Accept"><Check size={17} /></button><button className="icon-button decline" onClick={() => respondRequest(r, "declined")} title="Decline"><X size={17} /></button></div>) : <Empty title="You're all caught up" text="New friend requests will show up here." />)}
+        </div>
+        <div className="sidebar-footer"><button className="my-profile" onClick={() => setProfileOpen(true)}><Avatar profile={profile} /><span><b>{profile.display_name}</b><small>@{profile.username}</small></span></button><button className="icon-button" title="Sign out" onClick={signOut}><LogOut size={17} /></button></div>
+      </aside>
+      <main className={`chat-panel ${mobileChat ? "mobile-visible" : ""}`}>
+        {active ? <>
+          <div className="chat-header">
+            <button className="icon-button mobile-back" onClick={() => setMobileChat(false)}><ArrowLeft size={18} /></button>
+            {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} />}
+            <div className="chat-heading"><b>{conversationTitle(active)}</b><small>{active.type === "group" ? "Group conversation" : "Direct message"}</small></div>
+            <button className="icon-button" title="Conversation details" onClick={() => notify(active.type === "group" ? "Group management is coming next." : "This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
+          </div>
+          <div className="messages-scroll">
+            {messages.length === 0 ? <div className="empty-chat"><span>✳</span><b>This is the beginning</b><p>Say hello and get the conversation going.</p></div> : messages.map(m => {
+              const mine = m.sender_id === userId;
+              return <div className={`message-line ${mine ? "mine" : ""}`} key={m.id}>
+                {!mine && <Avatar profile={m.sender} size="sm" />}
+                <div className="message-content">
+                  <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}</time></div>
+                  <div className="message-with-menu">
+                    <div className={`bubble ${mine ? "mine" : ""}`}>
+                      {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
+                        {m.media_url && (m.media_type?.startsWith("video/") ? <video controls src={m.media_url} className="message-media" /> : <a href={m.media_url} target="_blank" rel="noreferrer"><img src={m.media_url} className="message-media" alt="Shared media" /></a>)}
+                        {m.content && <p>{m.content}</p>}
+                      </>}
+                    </div>
+                    <div className="message-actions">
+                      <button className="icon-button tiny-button" onClick={() => setMenuMessage(menuMessage === m.id ? null : m.id)}><MoreHorizontal size={15} /></button>
+                      {menuMessage === m.id && <div className="message-menu">
+                        <button onClick={() => deleteForMe(m)}><Trash2 size={14} /> Delete for me</button>
+                        {mine && <button className="danger" onClick={() => deleteForEveryone(m)}><X size={14} /> Delete for everyone</button>}
+                      </div>}
+                    </div>
+                  </div>
+                </div>
+              </div>;
+            })}
+            <div ref={bottomRef} />
+          </div>
+          <form className="composer-wrap" onSubmit={sendMessage}>
+            {file && <div className="attachment-chip"><Paperclip size={14} />{file.name}<button type="button" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={14} /></button></div>}
+            <div className="composer">
+              <button type="button" className="attach-button" title="Attach photo or video" onClick={() => fileRef.current?.click()}><Paperclip size={19} /></button>
+              <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={e => setFile(e.target.files?.[0] || null)} />
+              <input value={composer} onChange={e => setComposer(e.target.value)} placeholder="Write a message…" />
+              <button className="send-button" disabled={busy || (!composer.trim() && !file)}><Send size={17} /></button>
+            </div>
+            <div className="composer-hint">Be kind. Your messages are for this conversation only.</div>
+          </form>
+        </> : <div className="welcome-panel"><div className="welcome-icon">✳</div><span className="eyebrow">A LITTLE MORE CONNECTED</span><h2>Your conversations<br />live here.</h2><p>Pick a chat from the left, or find a friend to start something new.</p><button className="button primary" onClick={() => setFriendOpen(true)}><UserPlus size={16} /> Find your friends</button></div>}
+      </main>
+    </div>
+
+    {profileOpen && <Modal title="Your profile" onClose={() => setProfileOpen(false)}>
+      <form className="modal-form" onSubmit={saveProfile}>
+        <div className="profile-preview"><Avatar profile={{ ...profile, display_name: profileName }} size="lg" /><div><b>{profileName || profile.display_name}</b><small>@{profileUsername || profile.username}</small></div></div>
+        <label>Display name<input className="input" value={profileName} onChange={e => setProfileName(e.target.value)} required /></label>
+        <label>Username<input className="input" value={profileUsername} onChange={e => setProfileUsername(e.target.value)} minLength={3} maxLength={20} pattern="[A-Za-z0-9_]+" required /></label>
+        <label>Profile picture<input className="input file-input" type="file" accept="image/*" onChange={e => setProfileFile(e.target.files?.[0] || null)} /></label>
+        <button className="button primary full" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
+      </form>
+    </Modal>}
+
+    {friendOpen && <Modal title="Find your people" onClose={() => { setFriendOpen(false); setPeople([]); setFriendSearch(""); }}>
+      <form className="search-modal-form" onSubmit={searchPeople}><input className="input" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} placeholder="Search username or email…" /><button className="button primary"><Search size={16} /> Search</button></form>
+      <div className="modal-results">{people.map(p => <div className="friend-row" key={p.id}><Avatar profile={p} /><span className="friend-copy"><b>{p.display_name}</b><small>@{p.username}</small></span><button className="button secondary small" onClick={() => sendFriendRequest(p)}><UserPlus size={14} /> Add</button></div>)}</div>
+      <p className="tiny muted">Search uses exact or prefix matching. Friends must accept a request before you can DM them.</p>
+    </Modal>}
+
+    {groupOpen && <Modal title="Create a group" onClose={() => setGroupOpen(false)}>
+      <form className="modal-form" onSubmit={createGroup}>
+        <label>Group name<input className="input" value={groupName} onChange={e => setGroupName(e.target.value)} placeholder="The weekend crew" required /></label>
+        <label>Add friends <span className="muted">(optional)</span></label>
+        <div className="member-picker">{friends.map(p => <label className="member-option" key={p.id}><input type="checkbox" checked={groupMembers.includes(p.id)} onChange={e => setGroupMembers(prev => e.target.checked ? [...prev, p.id] : prev.filter(id => id !== p.id))} /><Avatar profile={p} size="sm" /><span>{p.display_name}</span></label>)}</div>
+        <button className="button primary full" disabled={busy}>{busy ? "Creating…" : "Create group"}</button>
+      </form>
+    </Modal>}
+
+    {toast && <div className="toast">{toast}</div>}
+  </div>;
+}
+
+function Empty({ title, text, action, onClick }: { title: string; text: string; action?: string; onClick?: () => void }) {
+  return <div className="empty-list"><div className="empty-list-icon">✧</div><b>{title}</b><p>{text}</p>{action && <button className="button secondary small" onClick={onClick}>{action}</button>}</div>;
+}
+function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+  return <div className="modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}><div className="modal-card"><div className="modal-header"><h3>{title}</h3><button className="icon-button" onClick={onClose}><X size={18} /></button></div>{children}</div></div>;
+}
