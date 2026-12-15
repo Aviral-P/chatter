@@ -74,7 +74,7 @@ function AuthScreen() {
       <div className="auth-art-copy">
         <span className="eyebrow">THE GROUP CHAT HQ ✦</span>
         <h1>Less scrolling.<br /><em>More yapping.</em></h1>
-        <p memes="true">Send the silly stuff. Share the big news. Keep your favorite weirdos close.</p>
+        <p>Send the silly stuff. Share the big news. Keep your favorite weirdos close.</p>
         <div className="avatar-stack"><Avatar profile={{ display_name: "A" }} /><Avatar profile={{ display_name: "S" }} /><Avatar profile={{ display_name: "R" }} /><Avatar profile={{ display_name: "M" }} /><span>Your circle, all together.</span></div>
       </div>
       <div className="auth-foot">Private by design · Built for your circle</div>
