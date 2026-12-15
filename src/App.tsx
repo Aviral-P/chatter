@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
-  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil
+  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square
 } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
@@ -128,6 +128,9 @@ export default function App() {
   const [peopleQuery, setPeopleQuery] = useState("");
   const [composer, setComposer] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
   const [mobileChat, setMobileChat] = useState(false);
@@ -161,6 +164,8 @@ export default function App() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const db = supabase;
+
+  useEffect(() => () => { if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop(); }, []);
 
   const notify = useCallback((s: string) => { setToast(s); window.setTimeout(() => setToast(""), 3200); }, []);
 
@@ -571,6 +576,39 @@ export default function App() {
     typingStopTimerRef.current = window.setTimeout(() => sendTyping(false), 1800);
   }
 
+  async function startVoiceRecording() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      notify("Voice recording is not supported in this browser.");
+      return;
+    }
+    if (file) { notify("Send or remove the current attachment first."); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      recordingChunksRef.current = [];
+      recorder.ondataavailable = event => { if (event.data.size) recordingChunksRef.current.push(event.data); };
+      recorder.onerror = () => { stream.getTracks().forEach(track => track.stop()); setIsRecording(false); notify("Recording failed."); };
+      recorder.onstop = () => {
+        const blob = new Blob(recordingChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        stream.getTracks().forEach(track => track.stop());
+        if (blob.size) {
+          const extension = (recorder.mimeType || "").includes("mp4") ? "m4a" : "webm";
+          setFile(new File([blob], `voice-message-${Date.now()}.${extension}`, { type: blob.type || "audio/webm" }));
+        }
+        setIsRecording(false);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+    } catch (error) {
+      notify(error instanceof Error && error.name === "NotAllowedError" ? "Allow microphone access to record a voice message." : "Could not start recording.");
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+  }
+
   async function sendMessage(e?: FormEvent) {
     e?.preventDefault(); if (!active || (!composer.trim() && !file)) return;
     setBusy(true);
@@ -743,7 +781,7 @@ export default function App() {
                       </div> : <>
                         {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
                         {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
-                          {m.media_url && (m.media_type?.startsWith("video/") ? <video controls src={m.media_url} className="message-media" /> : <a href={m.media_url} target="_blank" rel="noreferrer"><img src={m.media_url} className="message-media" alt="Shared media" /></a>)}
+                          {m.media_url && (m.media_type?.startsWith("audio/") ? <audio controls preload="metadata" src={m.media_url} className="message-audio" /> : m.media_type?.startsWith("video/") ? <video controls src={m.media_url} className="message-media" /> : <a href={m.media_url} target="_blank" rel="noreferrer"><img src={m.media_url} className="message-media" alt="Shared media" /></a>)}
                           {m.content && <p>{m.content}</p>}
                         </>}
                       </>}
@@ -768,12 +806,13 @@ export default function App() {
           </div>
           <form className="composer-wrap" onSubmit={sendMessage}>
             {replyTo && <div className="reply-composer"><div><b>Replying to {replyTo.sender_id === userId ? "yourself" : replyTo.sender?.display_name || "message"}</b><span>{replyTo.deleted_for_everyone ? "This message was deleted" : replyTo.content || (replyTo.media_url ? "Attachment" : "Message")}</span></div><button type="button" className="icon-button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={16} /></button></div>}
-            {file && <div className="attachment-chip"><Paperclip size={14} />{file.name}<button type="button" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={14} /></button></div>}
+            {file && <div className="attachment-chip"><Paperclip size={14} />{file.name}{file.type.startsWith("audio/") && <audio controls src={URL.createObjectURL(file)} className="voice-preview" />}<button type="button" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={14} /></button></div>}
             <div className="composer">
-              <button type="button" className="attach-button" title="Attach photo or video" onClick={() => fileRef.current?.click()}><Paperclip size={19} /></button>
+              <button type="button" className="attach-button" title="Attach photo or video" onClick={() => fileRef.current?.click()} disabled={busy || isRecording}><Paperclip size={19} /></button>
               <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={e => setFile(e.target.files?.[0] || null)} />
+              <button type="button" className={isRecording ? "attach-button recording-button" : "attach-button"} title={isRecording ? "Stop recording" : "Record voice message"} disabled={busy || (!!file && !isRecording)} onClick={() => isRecording ? stopVoiceRecording() : void startVoiceRecording()}>{isRecording ? <Square size={17} /> : <Mic size={19} />}</button>
               <input value={composer} onChange={e => handleComposerChange(e.target.value)} placeholder="Write a message…" />
-              <button className="send-button" disabled={busy || (!composer.trim() && !file)}><Send size={17} /></button>
+              <button className="send-button" disabled={busy || isRecording || (!composer.trim() && !file)}><Send size={17} /></button>
             </div>
             <div className="composer-hint">Be kind. Your messages are for this conversation only.</div>
           </form>
