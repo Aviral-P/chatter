@@ -25,6 +25,7 @@ export type Message = {
   media_url: string | null;
   media_type: string | null;
   deleted_for_everyone: boolean;
+  reply_to_id?: string | null;
   created_at: string;
   sender?: Profile;
 };
