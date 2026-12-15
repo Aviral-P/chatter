@@ -27,6 +27,7 @@ export type Message = {
   deleted_for_everyone: boolean;
   reply_to_id?: string | null;
   edited_at?: string | null;
+  forwarded_from?: string | null;
   created_at: string;
   sender?: Profile;
 };
