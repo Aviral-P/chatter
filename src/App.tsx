@@ -348,6 +348,11 @@ export default function App() {
   }, [userId, active?.id, loadMessages, loadConversations, notify]);
 
   useEffect(() => { if (active) loadMessages(active.id); }, [active?.id, loadMessages]);
+  useEffect(() => {
+    if (!active?.id || !userId || !messages.length) return;
+    void requireSupabase().from("conversation_members").update({ last_read_at: new Date().toISOString() })
+      .eq("conversation_id", active.id).eq("user_id", userId);
+  }, [active?.id, userId, messages.length]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
   const friendMap = useMemo(() => new Map(friends.map(p => [p.id, p])), [friends]);
