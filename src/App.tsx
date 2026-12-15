@@ -349,6 +349,16 @@ export default function App() {
     setPinnedMessageIds((data || []).map((row: { message_id: string }) => row.message_id));
   }, [notify]);
 
+  const addSignedMediaUrls = async (rows: Message[]): Promise<Message[]> => {
+    const client = requireSupabase();
+    return Promise.all(rows.map(async message => {
+      if (!message.media_path) return message;
+      const { data, error } = await client.storage.from("chat-media").createSignedUrl(message.media_path, 3600);
+      if (error) { console.error("Could not create a private media URL:", error.message); return { ...message, signed_media_url: null }; }
+      return { ...message, signed_media_url: data.signedUrl };
+    }));
+  };
+
   const loadMessages = useCallback(async (conversationId: string) => {
     const client = requireSupabase();
     const { data, error } = await client.from("messages")
@@ -362,7 +372,7 @@ export default function App() {
     ]);
     const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
     const expiredIds = new Set((views.data || []).filter((x: { expires_at: string }) => new Date(x.expires_at).getTime() <= Date.now()).map((x: { message_id: string }) => x.message_id));
-    const visibleMessages = ((data || []) as Message[]).filter(m => !hiddenIds.has(m.id) && !expiredIds.has(m.id)).reverse();
+    const visibleMessages = await addSignedMediaUrls(((data || []) as Message[]).filter(m => !hiddenIds.has(m.id) && !expiredIds.has(m.id)).reverse());
     setMessages(visibleMessages);
     setHasOlderMessages((data || []).length === 50);
     const messageIds = visibleMessages.map(m => m.id);
@@ -395,7 +405,7 @@ export default function App() {
       if (error) throw error;
       const hidden = await client.from("message_hidden").select("message_id").eq("user_id", userId);
       const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
-      const older = ((data || []) as Message[]).filter(message => !hiddenIds.has(message.id)).reverse();
+      const older = await addSignedMediaUrls(((data || []) as Message[]).filter(message => !hiddenIds.has(message.id)).reverse());
       setHasOlderMessages((data || []).length === 50);
       if (older.length) {
         const ids = older.map(message => message.id);
@@ -852,17 +862,18 @@ export default function App() {
     e?.preventDefault(); if (!active || (!composer.trim() && !file)) return;
     setBusy(true);
     try {
-      let media_url: string | null = null, media_type: string | null = null;
+      let media_url: string | null = null, media_path: string | null = null, media_type: string | null = null;
       if (file) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
         const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
         const { error } = await requireSupabase().storage.from("chat-media").upload(path, file);
         if (error) throw error;
+        media_path = path;
         media_url = requireSupabase().storage.from("chat-media").getPublicUrl(path).data.publicUrl;
         media_type = file.type;
       }
       const { error } = await requireSupabase().from("messages").insert({
-        conversation_id: active.id, sender_id: userId, content: composer.trim() || null, media_url, media_type, reply_to_id: replyTo?.id || null
+        conversation_id: active.id, sender_id: userId, content: composer.trim() || null, media_url, media_path, media_type, reply_to_id: replyTo?.id || null
       });
       if (error) throw error;
       sendTyping(false);
@@ -931,6 +942,7 @@ export default function App() {
         sender_id: userId,
         content: forwardingMessage.content,
         media_url: forwardingMessage.media_url,
+        media_path: forwardingMessage.media_path,
         media_type: forwardingMessage.media_type,
         forwarded_from: forwardingMessage.id
       });
@@ -1078,7 +1090,7 @@ export default function App() {
                         {m.forwarded_from && <div className="forwarded-label"><Forward size={12} /> Forwarded</div>}
                         {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
                         {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
-                          {m.media_url && (m.media_type?.startsWith("audio/") ? <audio controls preload="metadata" src={m.media_url} className="message-audio" /> : m.media_type?.startsWith("video/") ? <video controls src={m.media_url} className="message-media" /> : <a href={m.media_url} target="_blank" rel="noreferrer"><img src={m.media_url} className="message-media" alt="Shared media" /></a>)}
+                          {(m.signed_media_url || (!m.media_path ? m.media_url : null)) && (m.media_type?.startsWith("audio/") ? <audio controls preload="metadata" src={m.signed_media_url || m.media_url || undefined} className="message-audio" /> : m.media_type?.startsWith("video/") ? <video controls src={m.signed_media_url || m.media_url || undefined} className="message-media" /> : <a href={m.signed_media_url || m.media_url || undefined} target="_blank" rel="noreferrer"><img src={m.signed_media_url || m.media_url || undefined} className="message-media" alt="Shared media" /></a>)}
                           {m.content && <p>{m.content}</p>}
                         </>}
                       </>}
