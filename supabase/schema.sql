@@ -8,6 +8,7 @@ create table if not exists public.profiles (
   username text unique not null check (char_length(username) between 3 and 20),
   display_name text not null default 'New friend',
   avatar_url text,
+  last_seen_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
 
