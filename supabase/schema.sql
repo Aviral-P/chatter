@@ -45,6 +45,7 @@ create table if not exists public.messages (
   sender_id uuid not null references public.profiles(id),
   content text,
   media_url text,
+  media_path text,
   media_type text,
   deleted_for_everyone boolean not null default false,
   reply_to_id uuid references public.messages(id) on delete set null,
@@ -53,7 +54,9 @@ create table if not exists public.messages (
   created_at timestamptz not null default now(),
   check(content is not null or media_url is not null or deleted_for_everyone)
 );
+alter table public.messages add column if not exists media_path text;
 create index if not exists messages_conversation_created_idx on public.messages(conversation_id,created_at desc);
+create index if not exists messages_media_path_idx on public.messages(media_path) where media_path is not null;
 
 create table if not exists public.message_hidden (
   message_id uuid not null references public.messages(id) on delete cascade,
@@ -227,10 +230,10 @@ grant execute on function public.get_or_create_dm(uuid) to authenticated;
 revoke all on function public.get_unread_message_counts() from public, anon;
 grant execute on function public.get_unread_message_counts() to authenticated;
 
--- Storage buckets: public URLs are used for simple avatar/media previews.
+-- Avatars remain public; chat attachments are private and served via short-lived signed URLs.
 insert into storage.buckets(id,name,public)
-values('avatars','avatars',true),('chat-media','chat-media',true)
-on conflict(id) do update set public=true;
+values('avatars','avatars',true),('chat-media','chat-media',false)
+on conflict(id) do update set public=excluded.public;
 
 create policy "authenticated upload avatars" on storage.objects for insert to authenticated
   with check(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);
@@ -239,5 +242,15 @@ create policy "authenticated update own avatars" on storage.objects for update t
   with check(bucket_id='avatars' and (storage.foldername(name))[1]=auth.uid()::text);
 create policy "authenticated upload chat media" on storage.objects for insert to authenticated
   with check(bucket_id='chat-media' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy "authenticated read chat media in conversations" on storage.objects for select to authenticated
+  using (
+    bucket_id='chat-media'
+    and exists (
+      select 1 from public.messages m
+      where m.media_path=storage.objects.name
+        and m.deleted_for_everyone=false
+        and public.is_conversation_member(m.conversation_id)
+    )
+  );
 
 -- After running this script, enable Realtime for public.messages in Database > Replication.
