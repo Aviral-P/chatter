@@ -814,7 +814,7 @@ export default function App() {
           </div>
           <form className="composer-wrap" onSubmit={sendMessage}>
             {replyTo && <div className="reply-composer"><div><b>Replying to {replyTo.sender_id === userId ? "yourself" : replyTo.sender?.display_name || "message"}</b><span>{replyTo.deleted_for_everyone ? "This message was deleted" : replyTo.content || (replyTo.media_url ? "Attachment" : "Message")}</span></div><button type="button" className="icon-button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={16} /></button></div>}
-            {file && <div className="attachment-chip"><Paperclip size={14} />{file.name}{file.type.startsWith("audio/") && {voicePreviewUrl && <audio controls src={voicePreviewUrl} className="voice-preview" />}}<button type="button" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={14} /></button></div>}
+            {file && <div className="attachment-chip"><Paperclip size={14} />{file.name}{file.type.startsWith("audio/") && voicePreviewUrl && <audio controls src={voicePreviewUrl} className="voice-preview" />}<button type="button" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={14} /></button></div>}
             <div className="composer">
               <button type="button" className="attach-button" title="Attach photo or video" onClick={() => fileRef.current?.click()} disabled={busy || isRecording}><Paperclip size={19} /></button>
               <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={e => setFile(e.target.files?.[0] || null)} />
