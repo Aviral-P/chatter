@@ -131,6 +131,30 @@ begin
   return cid;
 end $$;
 
+create or replace function public.get_unread_message_counts()
+returns table (conversation_id uuid, unread_count bigint)
+language sql
+stable
+security invoker
+set search_path = ''
+as $
+  select
+    cm.conversation_id,
+    count(m.id)::bigint as unread_count
+  from public.conversation_members cm
+  left join public.messages m
+    on m.conversation_id = cm.conversation_id
+   and m.sender_id <> (select auth.uid())
+   and m.created_at > coalesce(cm.last_read_at, '-infinity'::timestamptz)
+   and m.deleted_for_everyone = false
+   and not exists (
+     select 1 from public.message_hidden mh
+     where mh.message_id = m.id and mh.user_id = (select auth.uid())
+   )
+  where cm.user_id = (select auth.uid())
+  group by cm.conversation_id;
+$;
+
 alter table public.profiles enable row level security;
 alter table public.friendships enable row level security;
 alter table public.conversations enable row level security;
@@ -200,6 +224,8 @@ end $;
 
 grant execute on function public.search_profiles(text) to authenticated;
 grant execute on function public.get_or_create_dm(uuid) to authenticated;
+revoke all on function public.get_unread_message_counts() from public, anon;
+grant execute on function public.get_unread_message_counts() to authenticated;
 
 -- Storage buckets: public URLs are used for simple avatar/media previews.
 insert into storage.buckets(id,name,public)
