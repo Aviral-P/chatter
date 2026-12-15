@@ -96,7 +96,7 @@ function AuthScreen() {
 
   return <div className="auth-layout">
     <section className="auth-art">
-      <div className="brand"><span className="brand-mark">✳</span><span>chatter</span></div>
+      <div className="brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
       <div className="auth-art-copy">
         <span className="eyebrow">THE GROUP CHAT HQ ✦</span>
         <h1>Less scrolling.<br /><em>More yapping.</em></h1>
@@ -107,8 +107,8 @@ function AuthScreen() {
     </section>
     <section className="auth-form-side">
       <div className="auth-form-wrap">
-        <div className="brand mobile-brand"><span className="brand-mark">✳</span><span>chatter</span></div>
-        <span className="eyebrow">WELCOME TO CHATTER</span>
+        <div className="brand mobile-brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
+        <span className="eyebrow">AA GAYE? OYE SUN!</span>
         <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
         <p className="subtext">{mode === "login" ? "Pick up right where you left off." : "Your people are just a message away."}</p>
         <form onSubmit={submit} className="stack-form">
@@ -121,7 +121,7 @@ function AuthScreen() {
           <button className="button primary full" disabled={busy}>{busy ? <Loader2 className="spin" size={17} /> : null}{mode === "login" ? "Sign in" : "Create account"}</button>
         </form>
         {error && <p className="error-text">{error}</p>}{notice && <p className="success-text">{notice}</p>}
-        <p className="auth-switch">{mode === "login" ? "New to Chatter?" : "Already have an account?"} <button onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); setNotice(""); setPasswordVisible(false); }}>{mode === "login" ? "Create an account" : "Sign in"}</button></p>
+        <p className="auth-switch">{mode === "login" ? "Pehli baar aaye ho?" : "Pehle se account hai?"} <button onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); setNotice(""); setPasswordVisible(false); }}>{mode === "login" ? "Create an account" : "Sign in"}</button></p>
         <p className="tiny muted center">By continuing, you agree to be kind to your people. 💜</p>
       </div>
     </section>
@@ -130,7 +130,7 @@ function AuthScreen() {
 
 function SetupScreen() {
   return <div className="setup-screen"><div className="setup-card">
-    <div className="brand"><span className="brand-mark">✳</span><span>chatter</span></div>
+    <div className="brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
     <span className="eyebrow">ONE-TIME SETUP</span><h2>Connect your Supabase project</h2>
     <p className="subtext">The app source is ready. Connect a Supabase project to enable accounts, persistent chat history, realtime messaging and media storage.</p>
     <ol className="setup-list"><li>Create a Supabase project.</li><li>Run <code>supabase/schema.sql</code> in the Supabase SQL Editor.</li><li>Copy <code>.env.example</code> to <code>.env</code> and add your Project URL and anon key.</li><li>Enable Realtime for the <code>messages</code> table in Database → Replication.</li><li>Set your Vercel URL in Supabase Auth → URL Configuration.</li></ol>
@@ -931,7 +931,7 @@ export default function App() {
 
   async function signOut() { sendTyping(false); await requireSupabase().auth.signOut(); setActive(null); setConversations([]); setMessages([]); }
 
-  if (!sessionReady) return <div className="loading-screen"><Loader2 className="spin" /> Loading Chatter…</div>;
+  if (!sessionReady) return <div className="loading-screen"><Loader2 className="spin" /> Oye Sun! khul raha hai…</div>;
   if (!isSupabaseConfigured) return <SetupScreen />;
   if (!userId || !profile) return <AuthScreen />;
 
@@ -940,24 +940,24 @@ export default function App() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <div className="brand"><span className="brand-mark">✳</span><span>chatter</span></div>
-      <div className="topbar-tag">your circle, connected</div>
+      <div className="brand"><span className="brand-mark">✳</span><span>Oye Sun!</span></div>
+      <div className="topbar-tag">Apne log. Apni baatein.</div>
       <div className="topbar-actions">
         <button className="theme-toggle" type="button" onClick={() => setTheme(value => value === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === "dark" ? "Light" : "Dark"}</span></button>
-        <button className="button secondary desktop" onClick={() => setGroupOpen(true)}><Plus size={16} /> New group</button>
+        <button className="button secondary desktop" onClick={() => setGroupOpen(true)}><Plus size={16} /> Naya adda</button>
         <button className="profile-chip" onClick={() => setProfileOpen(true)}><Avatar profile={profile} size="sm" /><span>{profile.display_name}</span><ChevronDown size={14} /></button>
       </div>
     </header>
     <div className="workspace">
       <aside className={`sidebar ${mobileChat ? "mobile-hidden" : ""} ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
-        <div className="sidebar-intro"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Your space<span>✳</span></h2><p>Chats, people & little moments.</p></div><button type="button" className="sidebar-add" onClick={() => setFriendOpen(true)} aria-label="Find friends" title="Find friends"><UserPlus size={17} /></button></div>
-        <div className="search-wrap"><Search size={17} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search people or chats…" /></div>
+        <div className="sidebar-intro"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Your space<span>✳</span></h2><p>Gappe, apne log aur full time bakchodi.</p></div><button type="button" className="sidebar-add" onClick={() => setFriendOpen(true)} aria-label="Apne log dhoondo" title="Apne log dhoondo"><UserPlus size={17} /></button></div>
+        <div className="search-wrap"><Search size={17} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Kisko dhoondhna hai?…" /></div>
         <nav className="tabs">
-          <button className={tab === "chats" ? "selected" : ""} onClick={() => setTab("chats")}><MessageCircle size={16} /> Chats</button>
-          <button className={tab === "friends" ? "selected" : ""} onClick={() => setTab("friends")}><Users size={16} /> Friends</button>
+          <button className={tab === "chats" ? "selected" : ""} onClick={() => setTab("chats")}><MessageCircle size={16} /> Gappe</button>
+          <button className={tab === "friends" ? "selected" : ""} onClick={() => setTab("friends")}><Users size={16} /> Apne log</button>
           <button className={tab === "requests" ? "selected" : ""} onClick={() => setTab("requests")}><Bell size={16} /> Requests{requests.length > 0 && <i className="count">{requests.length}</i>}</button>
         </nav>
-        <div className="list-heading"><span>{tab === "chats" ? "RECENT CHATS" : tab === "friends" ? "YOUR FRIENDS" : "PENDING REQUESTS"}</span>{tab !== "requests" && <button onClick={() => tab === "friends" ? setFriendOpen(true) : setFriendOpen(true)}><Plus size={15} /> Add</button>}</div>
+        <div className="list-heading"><span>{tab === "chats" ? "RECENT CHATS" : tab === "friends" ? "YOUR FRIENDS" : "PENDING REQUESTS"}</span>{tab !== "requests" && <button onClick={() => tab === "friends" ? setFriendOpen(true) : setFriendOpen(true)}><Plus size={15} /> Jodo</button>}</div>
         <div className="list-scroll">
           {tab === "chats" && (filteredConversations.length ? filteredConversations.map(c => {
             const p = otherPerson(c), last = c.last_message;
@@ -967,7 +967,7 @@ export default function App() {
               <span className="row-time">{dateLabel(last?.created_at || c.created_at)}</span>
               {(c.id !== active?.id && (unreadCounts[c.id] || 0) > 0) && <span className="unread-badge" aria-label={`${unreadCounts[c.id]} unread messages`}>{unreadCounts[c.id] > 99 ? "99+" : unreadCounts[c.id]}</span>}
             </button>;
-          }) : <Empty title="No conversations yet" text="Find a friend and say hello." action="Find friends" onClick={() => setFriendOpen(true)} />)}
+          }) : <Empty title="No conversations yet" text="Find a friend and say hello." action="Apne log dhoondo" onClick={() => setFriendOpen(true)} />)}
           {tab === "friends" && (filteredFriends.length ? filteredFriends.map(p => <div className="friend-row" key={p.id}><Avatar profile={p} online={onlineUsers.has(p.id)} /><span className="friend-copy"><b>{p.display_name}</b><small>{onlineUsers.has(p.id) ? "Online" : lastSeenLabel(p.last_seen_at)}</small></span><button className="icon-button" title="Message" onClick={() => startDM(p)}><MessageCircle size={17} /></button></div>) : <Empty title="No friends found" text="Search for people by username or email." action="Find people" onClick={() => setFriendOpen(true)} />)}
           {tab === "requests" && (requests.length ? requests.map(r => <div className="request-row" key={r.id}><Avatar profile={r.requester} /><span className="friend-copy"><b>{r.requester?.display_name || "New friend"}</b><small>@{r.requester?.username || "user"}</small></span><button className="icon-button accept" onClick={() => respondRequest(r, "accepted")} title="Accept"><Check size={17} /></button><button className="icon-button decline" onClick={() => respondRequest(r, "declined")} title="Decline"><X size={17} /></button></div>) : <Empty title="You're all caught up" text="New friend requests will show up here." />)}
         </div>
@@ -1110,7 +1110,7 @@ export default function App() {
 
     {friendOpen && <Modal title="Find your people" onClose={() => { setFriendOpen(false); setPeople([]); setFriendSearch(""); }}>
       <form className="search-modal-form" onSubmit={searchPeople}><input className="input" value={friendSearch} onChange={e => setFriendSearch(e.target.value)} placeholder="Search username or email…" /><button className="button primary"><Search size={16} /> Search</button></form>
-      <div className="modal-results">{people.map(p => <div className="friend-row" key={p.id}><Avatar profile={p} /><span className="friend-copy"><b>{p.display_name}</b><small>@{p.username}</small></span><button className="button secondary small" onClick={() => sendFriendRequest(p)}><UserPlus size={14} /> Add</button></div>)}</div>
+      <div className="modal-results">{people.map(p => <div className="friend-row" key={p.id}><Avatar profile={p} /><span className="friend-copy"><b>{p.display_name}</b><small>@{p.username}</small></span><button className="button secondary small" onClick={() => sendFriendRequest(p)}><UserPlus size={14} /> Jodo</button></div>)}</div>
       <p className="tiny muted">Search uses exact or prefix matching. Friends must accept a request before you can DM them.</p>
     </Modal>}
 
