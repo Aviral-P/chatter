@@ -856,3 +856,87 @@ body{overflow:hidden}
   }
   .reaction-picker .reaction-forward:disabled{opacity:.45}
 }
+
+
+/* Oye Sun mobile message actions — compact, tactile, and anchored to the message. */
+@media(max-width:650px){
+  .message-with-menu:has(.reaction-picker){
+    display:flex!important;
+    flex-direction:column;
+    align-items:stretch;
+    gap:7px;
+    width:100%;
+    max-width:100%;
+  }
+  .message-with-menu:has(.reaction-picker)>.bubble{order:0;max-width:100%;align-self:inherit}
+  .message-with-menu:has(.reaction-picker)>.message-actions{
+    order:1;
+    position:static!important;
+    display:flex!important;
+    align-items:center;
+    justify-content:flex-start!important;
+    flex-wrap:wrap;
+    gap:0;
+    width:100%;
+    margin:0!important;
+    padding:0!important;
+    transform:none!important;
+    z-index:2;
+  }
+  .message-actions:has(.reaction-picker)>.tiny-button{display:none!important}
+  .message-actions>.reaction-picker{
+    position:static!important;
+    inset:auto!important;
+    left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+    transform:none!important;
+    display:flex!important;
+    flex:1 1 100%;
+    align-items:center;
+    justify-content:flex-start!important;
+    flex-wrap:wrap;
+    gap:5px;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0;
+    margin:0!important;
+    padding:8px!important;
+    border:2px solid var(--border);
+    border-radius:15px;
+    background:var(--panel);
+    box-shadow:3px 3px 0 var(--border);
+    z-index:2;
+  }
+  .message-actions>.reaction-picker button{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 34px;
+    width:34px;
+    height:34px;
+    min-width:34px;
+    padding:0!important;
+    border:1.5px solid var(--border);
+    border-radius:11px;
+    background:var(--surface-2);
+    color:var(--text);
+    box-shadow:1px 2px 0 var(--border);
+    font-size:19px!important;
+    line-height:1;
+    transition:transform .12s ease,background .12s ease;
+  }
+  .message-actions>.reaction-picker button:active{transform:scale(.92)}
+  .message-actions>.reaction-picker .reaction-forward{
+    flex:0 0 auto;
+    width:auto;
+    min-width:82px;
+    height:34px;
+    padding:0 9px!important;
+    gap:5px;
+    background:#65dfbd;
+    color:#20251f;
+    font-size:11px!important;
+    font-weight:900;
+  }
+  .message-with-menu:has(.reaction-picker)>.message-reactions{order:2;margin-top:0}
+  .bubble{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+}
