@@ -253,12 +253,17 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         if (payload?.from === row.callee_id && row.caller_id === userId) { setError("They're already on another call."); }
       });
 
-    await new Promise<void>((resolve, reject) => {
-      channel.subscribe((state: string) => {
-        if (state === "SUBSCRIBED") resolve();
-        else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") reject(new Error("Could not connect to call signaling."));
+    try {
+      await new Promise<void>((resolve, reject) => {
+        channel.subscribe((state: string) => {
+          if (state === "SUBSCRIBED") resolve();
+          else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") reject(new Error("Could not connect to call signaling."));
+        });
       });
-    });
+    } catch (subscribeError) {
+      void client.removeChannel(channel);
+      throw subscribeError;
+    }
     channelRef.current = channel;
   }, [userId, createOfferOnce, flushCandidates, sendSignal, disposeMedia]);
 
@@ -329,13 +334,16 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       createPeer(media);
       // The callee may accept while our private channel is still connecting.
       const { data: fresh } = await requireSupabase().from("calls").select("status").eq("id", row.id).maybeSingle();
-      if (fresh?.status === "accepted") await createOfferOnce();
-      ringTimerRef.current = window.setTimeout(async () => {
-        if (callRef.current?.id !== row.id || elapsedTimerRef.current !== null) return;
-        await requireSupabase().from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
-        await sendSignal("call-ended", {});
-        disposeMedia();
-      }, 45000);
+      if (fresh?.status === "accepted") {
+        await createOfferOnce();
+      } else {
+        ringTimerRef.current = window.setTimeout(async () => {
+          if (callRef.current?.id !== row.id || elapsedTimerRef.current !== null) return;
+          await requireSupabase().from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
+          await sendSignal("call-ended", {});
+          disposeMedia();
+        }, 45000);
+      }
     } catch (callError) {
       console.error("Could not start call", callError);
       setError(callError instanceof Error ? callError.message : "Could not start the call. Check microphone and camera permissions.");
