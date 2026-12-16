@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
+import CallManager from "./CallManager";
 
 type Tab = "chats" | "friends" | "requests";
 type GroupMember = { user_id: string; display_name: string; username: string; avatar_url: string | null; role: "admin" | "member"; joined_at: string };
@@ -1253,6 +1254,7 @@ export default function App() {
             <button className="icon-button mobile-back" onClick={() => { void markConversationLeft(active.id); setMobileChat(false); }}><ArrowLeft size={18} /></button>
             {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} online={!!otherPerson(active) && onlineUsers.has(otherPerson(active)!.id)} />}
             <div className="chat-heading"><b>{conversationTitle(active)}</b><small className={Object.keys(typingUsers).length ? "presence-typing" : active.type === "group" ? "presence-group" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "presence-online" : "presence-offline")}>{Object.keys(typingUsers).length ? <><i />{`${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…`}</> : active.type === "group" ? <><i />Group conversation</> : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? <><i />Online</> : <><i />{lastSeenLabel(otherPerson(active)?.last_seen_at)}</>)}</small></div>
+            <div id="oye-call-control-slot" className="oye-call-slot" />
             <label className="disappearing-control" title="Disappearing messages"><Clock size={16} /><select aria-label="Disappearing messages" value={disappearingMode} onChange={event => void updateDisappearingMode(event.target.value as "immediate" | "12h")}><option value="12h">12 Hours After Viewing · Default</option><option value="immediate">After Viewing</option></select></label>
             <button className="icon-button" title="Search messages" aria-label="Search messages" onClick={() => { setMessageSearchOpen(open => !open); setMessageSearchQuery(""); setMessageSearchIndex(0); }}><Search size={18} /></button>
             <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
@@ -1332,6 +1334,8 @@ export default function App() {
         </> : <div className="welcome-panel"><div className="welcome-icon"><img src="/oye-sun-mascot.svg" alt="" /></div><span className="eyebrow">THE CHAT ZONE</span><h2>It’s quiet in here.<br />Too quiet.</h2><p>Pick a pal on the left or recruit a new yapper. We believe in you.</p><button className="button primary" onClick={() => setFriendOpen(true)}><UserPlus size={16} /> Find your people</button></div>}
       </main>
     </div>
+
+    <CallManager userId={userId} conversationId={active?.id || null} peerId={active?.type === "direct" ? active.other_user_id || null : null} peerName={active ? conversationTitle(active) : ""} enabled={!!active && active.type === "direct"} />
 
     {statusOpen && <Modal title="Apne log ke Status" onClose={() => { setStatusOpen(false); setViewingStatusId(null); }}>
       <div className="status-panel">
