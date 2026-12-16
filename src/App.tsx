@@ -1152,6 +1152,7 @@ export default function App() {
         <button className="theme-toggle" type="button" onClick={() => setTheme(value => value === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === "dark" ? "Light" : "Dark"}</span></button>
         <button className="button secondary status-action" type="button" onClick={() => void openStatuses()} aria-label="Open Status"><Eye size={16} /><span>Status</span></button>
         <button className="button secondary desktop" onClick={() => setGroupOpen(true)}><Plus size={16} /> Naya adda</button>
+        <button className="icon-button mobile-group-action" type="button" onClick={() => setGroupOpen(true)} aria-label="Naya adda" title="Create group"><Plus size={18} /></button>
         <button className="profile-chip" onClick={() => setProfileOpen(true)}><Avatar profile={profile} size="sm" /><span>{profile.display_name}</span><ChevronDown size={14} /></button>
       </div>
     </header>
