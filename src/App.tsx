@@ -686,7 +686,7 @@ export default function App() {
         viewedMessageIdsRef.current.add(messageId);
         void requireSupabase().rpc("mark_message_viewed", { p_message_id: messageId }).then(({ data, error }) => {
           if (error) { viewedMessageIdsRef.current.delete(messageId); notify(error.message); return; }
-          if (data) scheduleMessageExpiry(messageId, data);
+          // Expiry is intentionally unset while the viewer stays in this conversation.
         });
       });
     }, { root, threshold: [0.6] });
@@ -713,7 +713,13 @@ export default function App() {
   const otherPerson = (c: Conversation) => friends.find(p => p.id === c.other_user_id) || null;
   const conversationTitle = (c: Conversation) => c.type === "group" ? c.name || "Untitled group" : otherPerson(c)?.display_name || "Direct message";
 
+  async function markConversationLeft(conversationId: string) {
+    const { error } = await requireSupabase().rpc("mark_conversation_left", { p_conversation_id: conversationId });
+    if (error) console.error("Could not start disappearing-message expiry:", error.message);
+  }
+
   async function openConversation(c: Conversation) {
+    if (active?.id && active.id !== c.id) await markConversationLeft(active.id);
     setActive(c); setMobileChat(true); setMenuMessage(null); setReplyTo(null);
     setUnreadCounts(previous => ({ ...previous, [c.id]: 0 }));
     await requireSupabase().from("conversation_members").update({ last_read_at: new Date().toISOString() })
@@ -1184,7 +1190,7 @@ export default function App() {
       <main className={`chat-panel ${mobileChat ? "mobile-visible" : ""}`}>
         {active ? <>
           <div className="chat-header">
-            <button className="icon-button mobile-back" onClick={() => setMobileChat(false)}><ArrowLeft size={18} /></button>
+            <button className="icon-button mobile-back" onClick={() => { void markConversationLeft(active.id); setMobileChat(false); }}><ArrowLeft size={18} /></button>
             {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} online={!!otherPerson(active) && onlineUsers.has(otherPerson(active)!.id)} />}
             <div className="chat-heading"><b>{conversationTitle(active)}</b><small className={Object.keys(typingUsers).length ? "presence-typing" : active.type === "group" ? "presence-group" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "presence-online" : "presence-offline")}>{Object.keys(typingUsers).length ? <><i />{`${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…`}</> : active.type === "group" ? <><i />Group conversation</> : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? <><i />Online</> : <><i />{lastSeenLabel(otherPerson(active)?.last_seen_at)}</>)}</small></div>
             <label className="disappearing-control" title="Disappearing messages"><Clock size={16} /><select aria-label="Disappearing messages" value={disappearingMode} onChange={event => void updateDisappearingMode(event.target.value as "immediate" | "12h")}><option value="immediate">After viewing</option><option value="12h">After 12 hours</option></select></label>
