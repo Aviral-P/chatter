@@ -407,7 +407,7 @@ export default function App() {
       grouped[row.message_id] = list;
     });
     setMessageReactions(grouped);
-  }, [userId, notify]);
+  }, [userId, notify, scheduleMessageExpiry]);
 
   async function loadOlderMessages() {
     if (!active || !hasOlderMessages || loadingOlderMessages || !messages.length) return;
@@ -422,9 +422,17 @@ export default function App() {
         .eq("conversation_id", active.id).lt("created_at", oldest.created_at)
         .order("created_at", { ascending: false }).limit(50);
       if (error) throw error;
-      const hidden = await client.from("message_hidden").select("message_id").eq("user_id", userId);
+      const ids = ((data || []) as Message[]).map(message => message.id);
+      const [hidden, views] = await Promise.all([
+        client.from("message_hidden").select("message_id").eq("user_id", userId),
+        ids.length ? client.from("message_views").select("message_id,expires_at").eq("user_id", userId).in("message_id", ids) : Promise.resolve({ data: [] as Array<{ message_id: string; expires_at: string }> })
+      ]);
       const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
-      const older = await addSignedMediaUrls(((data || []) as Message[]).filter(message => !hiddenIds.has(message.id)).reverse());
+      const expiredIds = new Set((views.data || []).filter((view: { expires_at: string }) => new Date(view.expires_at).getTime() <= Date.now()).map((view: { message_id: string }) => view.message_id));
+      (views.data || []).forEach((view: { message_id: string; expires_at: string }) => {
+        if (new Date(view.expires_at).getTime() > Date.now()) scheduleMessageExpiry(view.message_id, view.expires_at);
+      });
+      const older = await addSignedMediaUrls(((data || []) as Message[]).filter(message => !hiddenIds.has(message.id) && !expiredIds.has(message.id)).reverse());
       setHasOlderMessages((data || []).length === 50);
       if (older.length) {
         const ids = older.map(message => message.id);
