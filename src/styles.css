@@ -1224,3 +1224,8 @@ body{overflow:hidden}
     font-size:18px!important;
   }
 }
+
+/* Desktop actions are explicit controls, not hover-only affordances. */
+@media(hover:hover) and (pointer:fine){
+  .message-with-menu>.message-actions{opacity:1!important;visibility:visible!important}
+}
