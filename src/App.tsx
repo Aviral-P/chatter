@@ -734,8 +734,10 @@ export default function App() {
   }
 
   async function openConversation(c: Conversation) {
+    const reopeningSameConversation = active?.id === c.id;
     if (active?.id && active.id !== c.id) await markConversationLeft(active.id);
     setActive(c); setMobileChat(true); setMenuMessage(null); setReplyTo(null);
+    if (reopeningSameConversation) void loadMessages(c.id);
     setUnreadCounts(previous => ({ ...previous, [c.id]: 0 }));
     await requireSupabase().from("conversation_members").update({ last_read_at: new Date().toISOString() })
       .eq("conversation_id", c.id).eq("user_id", userId);
