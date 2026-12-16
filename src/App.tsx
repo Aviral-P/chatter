@@ -438,12 +438,12 @@ export default function App() {
     const ids = ((data || []) as Message[]).map(m => m.id);
     const [hidden, views] = await Promise.all([
       client.from("message_hidden").select("message_id").eq("user_id", userId),
-      ids.length ? client.from("message_views").select("message_id,expires_at").eq("user_id", userId).in("message_id", ids) : Promise.resolve({ data: [] as Array<{ message_id: string; expires_at: string }> })
+      ids.length ? client.from("message_views").select("message_id,expires_at").eq("user_id", userId).in("message_id", ids) : Promise.resolve({ data: [] as Array<{ message_id: string; expires_at: string | null }> })
     ]);
     const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
-    const expiredIds = new Set((views.data || []).filter((x: { expires_at: string }) => new Date(x.expires_at).getTime() <= Date.now()).map((x: { message_id: string }) => x.message_id));
-    (views.data || []).forEach((view: { message_id: string; expires_at: string }) => {
-      if (new Date(view.expires_at).getTime() > Date.now()) scheduleMessageExpiry(view.message_id, view.expires_at);
+    const expiredIds = new Set((views.data || []).filter((x: { expires_at: string | null }) => !!x.expires_at && new Date(x.expires_at).getTime() <= Date.now()).map((x: { message_id: string }) => x.message_id));
+    (views.data || []).forEach((view: { message_id: string; expires_at: string | null }) => {
+      if (view.expires_at && new Date(view.expires_at).getTime() > Date.now()) scheduleMessageExpiry(view.message_id, view.expires_at);
     });
     const visibleMessages = await addSignedMediaUrls(((data || []) as Message[]).filter(m => !hiddenIds.has(m.id) && !expiredIds.has(m.id)).reverse());
     setMessages(visibleMessages);
@@ -482,7 +482,7 @@ export default function App() {
         ids.length ? client.from("message_views").select("message_id,expires_at").eq("user_id", userId).in("message_id", ids) : Promise.resolve({ data: [] as Array<{ message_id: string; expires_at: string }> })
       ]);
       const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
-      const expiredIds = new Set((views.data || []).filter((view: { expires_at: string }) => new Date(view.expires_at).getTime() <= Date.now()).map((view: { message_id: string }) => view.message_id));
+      const expiredIds = new Set((views.data || []).filter((view: { expires_at: string | null }) => !!view.expires_at && new Date(view.expires_at).getTime() <= Date.now()).map((view: { message_id: string }) => view.message_id));
       (views.data || []).forEach((view: { message_id: string; expires_at: string }) => {
         if (new Date(view.expires_at).getTime() > Date.now()) scheduleMessageExpiry(view.message_id, view.expires_at);
       });
