@@ -151,7 +151,7 @@ export default function App() {
   const [requests, setRequests] = useState<Friendship[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [disappearingMode, setDisappearingMode] = useState<"immediate" | "12h">("immediate");
+  const [disappearingMode, setDisappearingMode] = useState<"immediate" | "12h">("12h");
   const [disappearingReady, setDisappearingReady] = useState(false);
   const viewedMessageIdsRef = useRef<Set<string>>(new Set());
   const pendingMessageViewWritesRef = useRef<Set<Promise<void>>>(new Set());
@@ -577,7 +577,7 @@ export default function App() {
 
   useEffect(() => {
     viewedMessageIdsRef.current.clear();
-    setDisappearingMode("immediate");
+    setDisappearingMode("12h");
     setDisappearingReady(false);
     if (!userId || !active?.id) return;
     let cancelled = false;
@@ -585,7 +585,7 @@ export default function App() {
       .then(({ data, error }) => {
         if (cancelled) return;
         if (error) notify(error.message);
-        setDisappearingMode(data?.mode === "12h" ? "12h" : "immediate");
+        setDisappearingMode(data?.mode === "immediate" ? "immediate" : "12h");
         setDisappearingReady(true);
       });
     return () => { cancelled = true; };
@@ -621,7 +621,7 @@ export default function App() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversation_members", filter: `conversation_id=eq.${active.id}` }, () => { void refreshReadReceipts(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "conversation_disappearing_settings", filter: `conversation_id=eq.${active.id}` }, payload => {
         const nextMode = (payload.new as { mode?: string } | undefined)?.mode;
-        setDisappearingMode(nextMode === "12h" ? "12h" : "immediate");
+        setDisappearingMode(nextMode === "immediate" ? "immediate" : "12h");
         viewedMessageIdsRef.current.clear();
       })
       .on("broadcast", { event: "read_receipt" }, () => { void refreshReadReceipts(); })
@@ -721,7 +721,7 @@ export default function App() {
     if (error) { notify(error.message); return; }
     setDisappearingMode(mode);
     viewedMessageIdsRef.current.clear();
-    notify(mode === "immediate" ? "Messages will disappear after each person views them." : "Messages will disappear 12 hours after each person views them.");
+    notify(mode === "immediate" ? "After Viewing is now active for everyone in this chat." : "12 Hours After Viewing is now active for everyone. Unread messages expire after 48 hours.");
   }
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
@@ -1217,7 +1217,7 @@ export default function App() {
             <button className="icon-button mobile-back" onClick={() => { void markConversationLeft(active.id); setMobileChat(false); }}><ArrowLeft size={18} /></button>
             {active.type === "group" ? <span className="group-avatar"><Users size={18} /></span> : <Avatar profile={otherPerson(active)} online={!!otherPerson(active) && onlineUsers.has(otherPerson(active)!.id)} />}
             <div className="chat-heading"><b>{conversationTitle(active)}</b><small className={Object.keys(typingUsers).length ? "presence-typing" : active.type === "group" ? "presence-group" : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? "presence-online" : "presence-offline")}>{Object.keys(typingUsers).length ? <><i />{`${Object.values(typingUsers).join(", ")} ${Object.keys(typingUsers).length === 1 ? "is" : "are"} typing…`}</> : active.type === "group" ? <><i />Group conversation</> : (otherPerson(active) && onlineUsers.has(otherPerson(active)!.id) ? <><i />Online</> : <><i />{lastSeenLabel(otherPerson(active)?.last_seen_at)}</>)}</small></div>
-            <label className="disappearing-control" title="Disappearing messages"><Clock size={16} /><select aria-label="Disappearing messages" value={disappearingMode} onChange={event => void updateDisappearingMode(event.target.value as "immediate" | "12h")}><option value="immediate">After viewing</option><option value="12h">After 12 hours</option></select></label>
+            <label className="disappearing-control" title="Disappearing messages"><Clock size={16} /><select aria-label="Disappearing messages" value={disappearingMode} onChange={event => void updateDisappearingMode(event.target.value as "immediate" | "12h")}><option value="12h">12 Hours After Viewing · Default</option><option value="immediate">After Viewing</option></select></label>
             <button className="icon-button" title="Search messages" aria-label="Search messages" onClick={() => { setMessageSearchOpen(open => !open); setMessageSearchQuery(""); setMessageSearchIndex(0); }}><Search size={18} /></button>
             <button className="icon-button" title="Conversation details" onClick={() => active.type === "group" ? void openGroupDetails() : notify("This is a private direct conversation.")}><MoreHorizontal size={20} /></button>
           </div>
@@ -1232,7 +1232,8 @@ export default function App() {
           {pinnedMessageIds.length > 0 && (() => { const pinned = messages.find(message => message.id === pinnedMessageIds[0]); return <button type="button" className="pinned-banner" onClick={() => pinned && jumpToMessage(pinned.id)}><span><Pin size={15} /> Pinned message</span><b>{pinned ? (pinned.deleted_for_everyone ? "This message was deleted" : pinned.content || (pinned.media_type?.startsWith("audio/") ? "Voice message" : pinned.media_url ? "Attachment" : "Message")) : "Pinned earlier in this conversation"}</b><small>{pinnedMessageIds.length} pinned</small></button>; })()}
           <div className="messages-scroll" ref={messagesScrollRef}>\n            {hasOlderMessages && <div className="older-messages-control"><button type="button" className="button secondary small" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages ? "Loading older messages…" : "Load older messages"}</button></div>}
             {messages.length === 0 ? <div className="empty-chat"><span>✹</span><b>Crickets. Absolutely crickets.</b><p>Break the silence. Send the first “hey” 👋</p></div> : messages.map(m => {
-              const mine = m.sender_id === userId;
+              if (m.is_system) return <div className="message-system-notice" id={`message-${m.id}`} key={m.id}><span>{m.content}</span></div>;
+               const mine = m.sender_id === userId;
               const readMembers = memberReadAt.filter(member => member.user_id !== userId && member.last_read_at && new Date(member.last_read_at).getTime() >= new Date(m.created_at).getTime());
               const receipt = active.type === "group" ? (readMembers.length ? `Seen by ${readMembers.length}` : "Sent") : (readMembers.length ? "Seen" : "Sent");
               return <div className={`message-line ${mine ? "mine" : ""} ${reactionPickerFor === m.id || menuMessage === m.id ? "has-open-actions" : ""} ${messageSearchResults.some(result => result.id === m.id) ? "message-search-match" : ""} ${messageSearchResults[messageSearchIndex]?.id === m.id && messageSearchOpen ? "message-search-current" : ""}`} id={`message-${m.id}`} key={m.id}>
