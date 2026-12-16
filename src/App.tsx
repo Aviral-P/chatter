@@ -154,6 +154,7 @@ export default function App() {
   const [disappearingMode, setDisappearingMode] = useState<"immediate" | "12h">("immediate");
   const [disappearingReady, setDisappearingReady] = useState(false);
   const viewedMessageIdsRef = useRef<Set<string>>(new Set());
+  const pendingMessageViewWritesRef = useRef<Set<Promise<void>>>(new Set());
   const messageExpiryTimersRef = useRef<Record<string, number>>({});
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
@@ -695,16 +696,17 @@ export default function App() {
     if (!root) return;
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
-        if (!entry.isIntersecting || entry.intersectionRatio < 0.6) return;
+        if (!entry.isIntersecting || entry.intersectionRatio < 0.15) return;
         const messageId = (entry.target as HTMLElement).dataset.messageId;
         if (!messageId || viewedMessageIdsRef.current.has(messageId)) return;
         viewedMessageIdsRef.current.add(messageId);
-        void requireSupabase().rpc("mark_message_viewed", { p_message_id: messageId }).then(({ data, error }) => {
-          if (error) { viewedMessageIdsRef.current.delete(messageId); notify(error.message); return; }
-          // Expiry is intentionally unset while the viewer stays in this conversation.
-        });
+        const write = requireSupabase().rpc("mark_message_viewed", { p_message_id: messageId }).then(({ error }) => {
+          if (error) { viewedMessageIdsRef.current.delete(messageId); notify(error.message); }
+        }).then(() => undefined);
+        pendingMessageViewWritesRef.current.add(write);
+        void write.finally(() => pendingMessageViewWritesRef.current.delete(write));
       });
-    }, { root, threshold: [0.6] });
+    }, { root, threshold: [0.15] });
     messages.forEach(message => {
       if (message.sender_id === userId) return;
       const element = document.getElementById(`message-${message.id}`);
@@ -729,6 +731,10 @@ export default function App() {
   const conversationTitle = (c: Conversation) => c.type === "group" ? c.name || "Untitled group" : otherPerson(c)?.display_name || "Direct message";
 
   async function markConversationLeft(conversationId: string) {
+    // Flush view receipts first so a quick exit cannot overtake the final viewed message.
+    while (pendingMessageViewWritesRef.current.size) {
+      await Promise.all([...pendingMessageViewWritesRef.current]);
+    }
     const { error } = await requireSupabase().rpc("mark_conversation_left", { p_conversation_id: conversationId });
     if (error) console.error("Could not start disappearing-message expiry:", error.message);
   }
