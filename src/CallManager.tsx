@@ -159,7 +159,6 @@ function CallOverlay({
     </div>
   );
 }
-}
 
 export default function CallManager({ userId, conversationId, peerId, peerName, enabled }: Props) {
   const [call, setCall] = useState<CallRow | null>(null);
