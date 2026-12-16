@@ -79,30 +79,3 @@ create policy "users can subscribe to their own call inbox" on realtime.messages
     extension='broadcast'
     and realtime.topic() = 'oye-sun-call-inbox-' || auth.uid()::text
   );
-
-
--- Deliver incoming-call invitations through the callee's private Broadcast inbox.
-create or replace function public.broadcast_call_invite()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  perform realtime.send(
-    jsonb_build_object('record', to_jsonb(new)),
-    'call-invite',
-    'oye-sun-call-inbox-' || new.callee_id::text,
-    true
-  );
-  return new;
-end;
-$$;
-
-revoke all on function public.broadcast_call_invite() from public, anon, authenticated;
-
-drop trigger if exists calls_broadcast_invite on public.calls;
-create trigger calls_broadcast_invite
-after insert on public.calls
-for each row
-execute function public.broadcast_call_invite();
