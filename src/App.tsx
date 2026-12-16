@@ -212,6 +212,48 @@ export default function App() {
   const messagesScrollRef = useRef<HTMLDivElement>(null);
   const preserveScrollHeightRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const messageHoldTimerRef = useRef<number | null>(null);
+  const messageTouchStartRef = useRef<{ x: number; y: number; message: Message } | null>(null);
+  const messageHoldTriggeredRef = useRef(false);
+  const clearMessageHold = () => {
+    if (messageHoldTimerRef.current !== null) window.clearTimeout(messageHoldTimerRef.current);
+    messageHoldTimerRef.current = null;
+  };
+  const startMessageTouch = (event: React.TouchEvent, message: Message) => {
+    if (event.touches.length !== 1 || message.deleted_for_everyone) return;
+    clearMessageHold();
+    const touch = event.touches[0];
+    messageTouchStartRef.current = { x: touch.clientX, y: touch.clientY, message };
+    messageHoldTriggeredRef.current = false;
+    messageHoldTimerRef.current = window.setTimeout(() => {
+      messageHoldTriggeredRef.current = true;
+      setMenuMessage(null);
+      setReactionPickerFor(message.id);
+    }, 480);
+  };
+  const moveMessageTouch = (event: React.TouchEvent) => {
+    const start = messageTouchStartRef.current;
+    if (!start || !event.touches.length) return;
+    const touch = event.touches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) clearMessageHold();
+  };
+  const endMessageTouch = (event: React.TouchEvent) => {
+    clearMessageHold();
+    const start = messageTouchStartRef.current;
+    messageTouchStartRef.current = null;
+    if (!start || messageHoldTriggeredRef.current || !event.changedTouches.length) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const towardWall = start.message.sender_id === userId ? dx > 58 : dx < -58;
+    if (towardWall && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      setReplyTo(start.message);
+      setReactionPickerFor(null);
+      setMenuMessage(null);
+    }
+  };
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("chatter-theme", theme); } catch { /* storage may be unavailable */ }
@@ -1161,7 +1203,7 @@ export default function App() {
                 <div className="message-content">
                   <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{m.edited_at && <span className="message-edited"> · Edited</span>}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
                   <div className="message-with-menu">
-                    <div className={`bubble ${mine ? "mine" : ""} ${m.deleted_for_everyone ? "bubble-deleted" : ""}`}>
+                    <div className={`bubble ${mine ? "mine" : ""} ${m.deleted_for_everyone ? "bubble-deleted" : ""}`} onTouchStart={e => startMessageTouch(e, m)} onTouchMove={moveMessageTouch} onTouchEnd={endMessageTouch} onTouchCancel={() => { clearMessageHold(); messageTouchStartRef.current = null; }}>
                       {editingMessageId === m.id ? <div className="message-edit-form">
                         <textarea className="message-edit-input" value={editDraft} onChange={e => setEditDraft(e.target.value)} rows={3} autoFocus aria-label="Edit message" />
                         <div className="message-edit-actions">
@@ -1180,7 +1222,7 @@ export default function App() {
                     <div className="message-actions">
                       <button className="icon-button tiny-button" title="Add reaction" onClick={() => { setReactionPickerFor(reactionPickerFor === m.id ? null : m.id); setMenuMessage(null); }}><Smile size={15} /></button>
                       <button className="icon-button tiny-button" onClick={() => setMenuMessage(menuMessage === m.id ? null : m.id)}><MoreHorizontal size={15} /></button>
-                      {reactionPickerFor === m.id && <div className="reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => void toggleReaction(m, emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}</div>}
+                      {reactionPickerFor === m.id && <div className="reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => void toggleReaction(m, emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}<button type="button" className="reaction-forward" onClick={() => { setForwardingMessage(m); setForwardTargetId(""); setReactionPickerFor(null); }} disabled={m.deleted_for_everyone}><Forward size={17} /><span>Forward</span></button></div>}
                       {menuMessage === m.id && <div className="message-menu">
                         {!m.deleted_for_everyone && <button onClick={() => void togglePinnedMessage(m)}><Pin size={14} /> {pinnedMessageIds.includes(m.id) ? "Unpin message" : "Pin message"}</button> }
                         <button onClick={() => { setForwardingMessage(m); setForwardTargetId(""); setMenuMessage(null); }} disabled={m.deleted_for_everyone}><Forward size={14} /> Forward</button>
