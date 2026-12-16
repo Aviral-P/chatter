@@ -154,6 +154,7 @@ export default function App() {
   const [disappearingMode, setDisappearingMode] = useState<"immediate" | "12h">("immediate");
   const [disappearingReady, setDisappearingReady] = useState(false);
   const viewedMessageIdsRef = useRef<Set<string>>(new Set());
+  const messageExpiryTimersRef = useRef<Record<string, number>>({});
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [pinnedMessageIds, setPinnedMessageIds] = useState<string[]>([]);
@@ -359,6 +360,21 @@ export default function App() {
     }));
   };
 
+  const scheduleMessageExpiry = useCallback((messageId: string, expiresAt: string) => {
+    const existing = messageExpiryTimersRef.current[messageId];
+    if (existing) window.clearTimeout(existing);
+    const delay = Math.max(0, new Date(expiresAt).getTime() - Date.now());
+    messageExpiryTimersRef.current[messageId] = window.setTimeout(() => {
+      delete messageExpiryTimersRef.current[messageId];
+      setMessages(previous => previous.filter(message => message.id !== messageId));
+    }, Math.min(delay, 2147483647));
+  }, []);
+
+  useEffect(() => () => {
+    Object.values(messageExpiryTimersRef.current).forEach(timer => window.clearTimeout(timer));
+    messageExpiryTimersRef.current = {};
+  }, []);
+
   const loadMessages = useCallback(async (conversationId: string) => {
     const client = requireSupabase();
     const { data, error } = await client.from("messages")
@@ -372,6 +388,9 @@ export default function App() {
     ]);
     const hiddenIds = new Set((hidden.data || []).map((x: { message_id: string }) => x.message_id));
     const expiredIds = new Set((views.data || []).filter((x: { expires_at: string }) => new Date(x.expires_at).getTime() <= Date.now()).map((x: { message_id: string }) => x.message_id));
+    (views.data || []).forEach((view: { message_id: string; expires_at: string }) => {
+      if (new Date(view.expires_at).getTime() > Date.now()) scheduleMessageExpiry(view.message_id, view.expires_at);
+    });
     const visibleMessages = await addSignedMediaUrls(((data || []) as Message[]).filter(m => !hiddenIds.has(m.id) && !expiredIds.has(m.id)).reverse());
     setMessages(visibleMessages);
     setHasOlderMessages((data || []).length === 50);
@@ -605,10 +624,7 @@ export default function App() {
         viewedMessageIdsRef.current.add(messageId);
         void requireSupabase().rpc("mark_message_viewed", { p_message_id: messageId }).then(({ data, error }) => {
           if (error) { viewedMessageIdsRef.current.delete(messageId); notify(error.message); return; }
-          if (data) {
-            const delay = Math.max(0, new Date(data).getTime() - Date.now());
-            window.setTimeout(() => setMessages(previous => previous.filter(message => message.id !== messageId)), delay);
-          }
+          if (data) scheduleMessageExpiry(messageId, data);
         });
       });
     }, { root, threshold: [0.6] });
@@ -618,7 +634,7 @@ export default function App() {
       if (element) { element.dataset.messageId = message.id; observer.observe(element); }
     });
     return () => observer.disconnect();
-  }, [messages, userId, active?.id, disappearingMode, disappearingReady, notify]);
+  }, [messages, userId, active?.id, disappearingMode, disappearingReady, notify, scheduleMessageExpiry]);
 
   async function updateDisappearingMode(mode: "immediate" | "12h") {
     if (!active || mode === disappearingMode) return;
