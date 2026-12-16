@@ -780,3 +780,64 @@ body{overflow:hidden}
   .profile-chip .avatar{width:30px;height:30px}
 }
 @media(prefers-reduced-motion:reduce){.status-action{transition:none}}
+
+
+/* Reaction tray must participate in the message layout, never float over the chat header. */
+.message-with-menu:has(.reaction-picker){
+  grid-template-columns:minmax(0,1fr);
+  row-gap:8px;
+}
+.message-with-menu:has(.reaction-picker)>.message-actions{
+  grid-column:1;
+  grid-row:2;
+  justify-self:end;
+  align-self:start;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:5px;
+  width:100%;
+  min-width:0;
+  margin:0!important;
+  transform:none!important;
+  position:relative;
+  z-index:2;
+}
+.message-with-menu:has(.reaction-picker)>.message-actions>.reaction-picker{
+  position:static!important;
+  inset:auto!important;
+  left:auto!important;
+  right:auto!important;
+  top:auto!important;
+  bottom:auto!important;
+  transform:none!important;
+  display:flex;
+  flex:1 0 100%;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  order:2;
+  gap:4px;
+  padding:7px;
+  z-index:2;
+}
+.message-with-menu:has(.reaction-picker)>.message-reactions{
+  grid-row:3;
+}
+.message-with-menu:has(.reaction-picker)>.message-actions>.reaction-picker button{
+  flex:0 0 auto;
+  padding:5px 7px;
+  font-size:clamp(17px,2vw,20px);
+}
+@media(max-width:650px){
+  .message-with-menu:has(.reaction-picker)>.message-actions{
+    justify-content:flex-start;
+  }
+  .message-with-menu:has(.reaction-picker)>.message-actions>.reaction-picker{
+    justify-content:flex-start;
+    padding:6px;
+  }
+}
