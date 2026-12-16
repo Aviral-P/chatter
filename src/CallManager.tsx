@@ -352,11 +352,9 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     if (!userId) return;
     const client = requireSupabase();
     const inbox = client.channel(`oye-sun-call-inbox-${userId}`, { config: { private: true } });
-    inbox.on("postgres_changes", {
-      event: "INSERT", schema: "public", table: "calls", filter: `callee_id=eq.${userId}`
-    }, async ({ new: inserted }: any) => {
-      const row = inserted as CallRow;
-      if (row.status !== "ringing" || row.callee_id !== userId) return;
+    inbox.on("broadcast", { event: "call-invite" }, async ({ payload }: any) => {
+      const row = payload?.record as CallRow | undefined;
+      if (!row?.id || row.status !== "ringing" || row.callee_id !== userId) return;
       if (callRef.current || busyRef.current) {
         await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
         return;
@@ -374,7 +372,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         ringTimerRef.current = window.setTimeout(async () => {
           if (callRef.current?.id !== row.id || !incomingRef.current) return;
           await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
-          await sendSignal("call-ended", {});
+          try { await sendSignal("call-ended", {}); } catch { /* caller may have disconnected */ }
           disposeMedia();
         }, 45000);
       } catch (subscribeError) {
@@ -382,7 +380,11 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
         busyRef.current = false;
       }
-    }).subscribe();
+    }).subscribe((state: string) => {
+      if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
+        console.error("Call inbox channel unavailable:", state);
+      }
+    });
     return () => { void client.removeChannel(inbox); };
   }, [userId, subscribeToCall, sendSignal, disposeMedia]);
 
