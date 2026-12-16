@@ -11,6 +11,8 @@ A friends-first messaging app built with React, TypeScript, Vite and Supabase.
 - Create group conversations and add friends
 - Realtime message updates
 - Photo and video sharing
+- One-to-one audio and video calls using WebRTC with Supabase Realtime signaling
+- Incoming-call, accept/decline, mute, camera toggle and hang-up controls
 - Delete a message for yourself or for everyone (sender-only)
 - PostgreSQL Row Level Security policies
 
@@ -58,6 +60,6 @@ Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to Vercel Project → Setti
 ## Important notes before inviting friends
 - Auth sessions persist in each user's browser. Friends sign in once on a device/browser and remain signed in unless they sign out, clear browser data, or their session is revoked. A Vercel link cannot silently sign a person into a different device/browser; each person must authenticate at least once.
 - Profile avatars use public Storage URLs. Chat attachments use a private Storage bucket and short-lived signed URLs; access is restricted to authenticated members of the conversation.
-- This is not end-to-end encrypted. Supabase TLS and database access policies are not E2EE.
+- This is not end-to-end encrypted. Supabase TLS and database access policies are not E2EE.\n- Browser calls require HTTPS (or localhost) and microphone/camera permission. The current WebRTC setup uses public STUN servers only; some carrier, office and restrictive NAT networks require a TURN relay. Configure a TURN provider with short-lived credentials before treating calls as production-ready. Never commit permanent TURN credentials or put service secrets in Vite environment variables.
 - For production hardening, add pagination/virtualization, upload size/type limits, group admin controls, block/report, rate limits, spam protection, account deletion, password reset, and a privacy/security review.
 - The current SQL is a starting point. Review policies before exposing a public instance to a large audience.
