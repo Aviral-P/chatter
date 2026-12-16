@@ -1,0 +1,431 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, Video, Volume2, VolumeX
+} from "lucide-react";
+import { requireSupabase } from "./lib/supabase";
+
+type CallKind = "audio" | "video";
+type CallStatus = "ringing" | "accepted" | "declined" | "ended" | "missed";
+type CallRow = {
+  id: string;
+  conversation_id: string;
+  caller_id: string;
+  callee_id: string;
+  kind: CallKind;
+  status: CallStatus;
+  created_at: string;
+};
+type Props = {
+  userId: string;
+  conversationId: string | null;
+  peerId: string | null;
+  peerName: string;
+  enabled: boolean;
+};
+
+const ICE_SERVERS: RTCIceServer[] = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" }
+];
+
+function CallOverlay({
+  call, incoming, peerName, status, elapsed, localStream, remoteStream,
+  muted, cameraOff, speakerMuted, error, onAccept, onDecline, onHangup,
+  onMute, onCamera, onSpeaker
+}: {
+  call: CallRow; incoming: boolean; peerName: string; status: string; elapsed: number;
+  localStream: MediaStream | null; remoteStream: MediaStream | null; muted: boolean;
+  cameraOff: boolean; speakerMuted: boolean; error: string;
+  onAccept: () => void; onDecline: () => void; onHangup: () => void;
+  onMute: () => void; onCamera: () => void; onSpeaker: () => void;
+}) {
+  const remoteVideo = useRef<HTMLVideoElement>(null);
+  const localVideo = useRef<HTMLVideoElement>(null);
+  const remoteAudio = useRef<HTMLAudioElement>(null);
+
+  useEffect(() => {
+    if (remoteVideo.current && remoteStream) remoteVideo.current.srcObject = remoteStream;
+    if (remoteAudio.current && remoteStream) remoteAudio.current.srcObject = remoteStream;
+  }, [remoteStream, call.kind]);
+  useEffect(() => {
+    if (localVideo.current && localStream) localVideo.current.srcObject = localStream;
+  }, [localStream]);
+
+  const duration = `${Math.floor(elapsed / 60).toString().padStart(2, "0")}:${(elapsed % 60).toString().padStart(2, "0")}`;
+  return <div className={`oye-call-overlay ${call.kind === "video" ? "oye-call-video" : ""}`} role="dialog" aria-modal="true" aria-label={incoming ? "Incoming call" : "Call"}>
+    {call.kind === "video" && <div className="oye-call-stage">
+      <video ref={remoteVideo} autoPlay playsInline className="oye-call-remote" />
+      <video ref={localVideo} autoPlay muted playsInline className="oye-call-local" />
+      <span className="oye-call-peer-label">{peerName}</span>
+    </div>}
+    {call.kind === "audio" && <audio ref={remoteAudio} autoPlay />}
+    <section className="oye-call-card">
+      {call.kind === "audio" && <div className="oye-call-avatar">{peerName.trim().slice(0, 1).toUpperCase() || "?"}</div>}
+      <span className="oye-call-kicker">{incoming ? "INCOMING CALL" : call.kind === "video" ? "VIDEO CALL" : "VOICE CALL"}</span>
+      <h2>{peerName}</h2>
+      <p>{error || (incoming ? "Wants to talk to you…" : status === "Connected" ? duration : status)}</p>
+      {incoming ? <div className="oye-call-controls">
+        <button type="button" className="oye-call-control is-decline" onClick={onDecline} aria-label="Decline call"><PhoneOff /></button>
+        <button type="button" className="oye-call-control is-accept" onClick={onAccept} aria-label="Accept call">{call.kind === "video" ? <Video /> : <Phone />}</button>
+      </div> : <div className="oye-call-controls">
+        <button type="button" className={`oye-call-control ${muted ? "is-muted" : ""}`} onClick={onMute} aria-label={muted ? "Unmute microphone" : "Mute microphone"}>{muted ? <MicOff /> : <Mic />}</button>
+        {call.kind === "video" && <button type="button" className={`oye-call-control ${cameraOff ? "is-muted" : ""}`} onClick={onCamera} aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}>{cameraOff ? <CameraOff /> : <Camera />}</button>}
+        <button type="button" className={`oye-call-control ${speakerMuted ? "is-muted" : ""}`} onClick={onSpeaker} aria-label={speakerMuted ? "Unmute call audio" : "Mute call audio"}>{speakerMuted ? <VolumeX /> : <Volume2 />}</button>
+        <button type="button" className="oye-call-control is-decline" onClick={onHangup} aria-label="End call"><PhoneOff /></button>
+      </div>}
+    </section>
+  </div>;
+}
+
+export default function CallManager({ userId, conversationId, peerId, peerName, enabled }: Props) {
+  const [call, setCall] = useState<CallRow | null>(null);
+  const [incoming, setIncoming] = useState(false);
+  const [displayName, setDisplayName] = useState("");
+  const [status, setStatus] = useState("Calling…");
+  const [error, setError] = useState("");
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [cameraOff, setCameraOff] = useState(false);
+  const [speakerMuted, setSpeakerMuted] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+
+  const callRef = useRef<CallRow | null>(null);
+  const channelRef = useRef<any>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localRef = useRef<MediaStream | null>(null);
+  const candidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const ringTimerRef = useRef<number | null>(null);
+  const elapsedTimerRef = useRef<number | null>(null);
+  const offerStartedRef = useRef(false);
+  const speakerElementRef = useRef<HTMLAudioElement | null>(null);
+  const busyRef = useRef(false);
+
+  useEffect(() => {
+    setSlot(document.getElementById("oye-call-control-slot"));
+  }, [enabled, conversationId]);
+
+  const clearTimers = useCallback(() => {
+    if (ringTimerRef.current !== null) window.clearTimeout(ringTimerRef.current);
+    if (elapsedTimerRef.current !== null) window.clearInterval(elapsedTimerRef.current);
+    ringTimerRef.current = null;
+    elapsedTimerRef.current = null;
+  }, []);
+
+  const disposeMedia = useCallback(() => {
+    clearTimers();
+    if (channelRef.current) {
+      void requireSupabase().removeChannel(channelRef.current);
+      channelRef.current = null;
+    }
+    pcRef.current?.getSenders().forEach(sender => {
+      try { sender.track?.stop(); } catch { /* already stopped */ }
+    });
+    pcRef.current?.close();
+    pcRef.current = null;
+    localRef.current?.getTracks().forEach(track => track.stop());
+    localRef.current = null;
+    setLocalStream(null);
+    setRemoteStream(null);
+    setCall(null);
+    setIncoming(false);
+    setMuted(false);
+    setCameraOff(false);
+    setSpeakerMuted(false);
+    setElapsed(0);
+    setError("");
+    setStatus("Calling…");
+    setDisplayName("");
+    candidatesRef.current = [];
+    offerStartedRef.current = false;
+    busyRef.current = false;
+    callRef.current = null;
+  }, [clearTimers]);
+
+  const startElapsedTimer = useCallback(() => {
+    if (elapsedTimerRef.current !== null) return;
+    setStatus("Connected");
+    elapsedTimerRef.current = window.setInterval(() => setElapsed(value => value + 1), 1000);
+  }, []);
+
+  const sendSignal = useCallback(async (event: string, payload: Record<string, unknown>) => {
+    const channel = channelRef.current;
+    if (!channel) throw new Error("Call signaling is not ready. Please try again.");
+    const result = await channel.send({ type: "broadcast", event, payload: { ...payload, from: userId } });
+    if (result !== "ok") throw new Error("Could not send call signal.");
+  }, [userId]);
+
+  const flushCandidates = useCallback(async () => {
+    const pc = pcRef.current;
+    if (!pc?.remoteDescription) return;
+    const pending = candidatesRef.current.splice(0);
+    for (const candidate of pending) {
+      try { await pc.addIceCandidate(candidate); } catch (candidateError) { console.warn("Ignoring invalid ICE candidate", candidateError); }
+    }
+  }, []);
+
+  const createPeer = useCallback((stream: MediaStream) => {
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    stream.getTracks().forEach(track => pc.addTrack(track, stream));
+    pc.ontrack = event => {
+      const incomingStream = event.streams[0];
+      if (incomingStream) setRemoteStream(incomingStream);
+    };
+    pc.onicecandidate = event => {
+      if (event.candidate) void sendSignal("ice-candidate", { candidate: event.candidate.toJSON() }).catch(signalError => console.warn(signalError));
+    };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "connected") startElapsedTimer();
+      else if (pc.connectionState === "connecting") setStatus("Connecting…");
+      else if (pc.connectionState === "disconnected") setStatus("Connection interrupted…");
+      else if (pc.connectionState === "failed") setStatus("Connection failed. Check your network and TURN configuration.");
+    };
+    pcRef.current = pc;
+    return pc;
+  }, [sendSignal, startElapsedTimer]);
+
+  const createOfferOnce = useCallback(async () => {
+    if (offerStartedRef.current) return;
+    const pc = pcRef.current;
+    if (!pc || !channelRef.current) return;
+    offerStartedRef.current = true;
+    try {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await sendSignal("webrtc-offer", { offer });
+    } catch (offerError) {
+      offerStartedRef.current = false;
+      setError(offerError instanceof Error ? offerError.message : "Could not start the call.");
+    }
+  }, [sendSignal]);
+
+  const subscribeToCall = useCallback(async (row: CallRow) => {
+    const client = requireSupabase();
+    const channel = client.channel(`oye-sun-call-${row.id}`, {
+      config: { private: true, broadcast: { self: false, ack: true } }
+    });
+    channel
+      .on("broadcast", { event: "call-accepted" }, ({ payload }: any) => {
+        if (payload?.from === row.callee_id && row.caller_id === userId) void createOfferOnce();
+      })
+      .on("broadcast", { event: "webrtc-offer" }, async ({ payload }: any) => {
+        if (payload?.from === row.caller_id && row.callee_id === userId && payload?.offer && pcRef.current) {
+          try {
+            await pcRef.current.setRemoteDescription(payload.offer);
+            await flushCandidates();
+            const answer = await pcRef.current.createAnswer();
+            await pcRef.current.setLocalDescription(answer);
+            await sendSignal("webrtc-answer", { answer });
+          } catch (offerError) {
+            setError(offerError instanceof Error ? offerError.message : "Could not answer the call.");
+          }
+        }
+      })
+      .on("broadcast", { event: "webrtc-answer" }, async ({ payload }: any) => {
+        if (payload?.from === row.callee_id && row.caller_id === userId && payload?.answer && pcRef.current) {
+          try {
+            await pcRef.current.setRemoteDescription(payload.answer);
+            await flushCandidates();
+          } catch (answerError) { console.warn("Could not apply answer", answerError); }
+        }
+      })
+      .on("broadcast", { event: "ice-candidate" }, async ({ payload }: any) => {
+        if (!payload?.candidate || payload?.from === userId || !pcRef.current) return;
+        if (!pcRef.current.remoteDescription) candidatesRef.current.push(payload.candidate);
+        else {
+          try { await pcRef.current.addIceCandidate(payload.candidate); }
+          catch (candidateError) { console.warn("Ignoring invalid ICE candidate", candidateError); }
+        }
+      })
+      .on("broadcast", { event: "call-declined" }, ({ payload }: any) => {
+        if (payload?.from !== userId) { setStatus("Call declined"); disposeMedia(); }
+      })
+      .on("broadcast", { event: "call-ended" }, ({ payload }: any) => {
+        if (payload?.from !== userId) { setStatus("Call ended"); disposeMedia(); }
+      })
+      .on("broadcast", { event: "call-busy" }, ({ payload }: any) => {
+        if (payload?.from === row.callee_id && row.caller_id === userId) { setError("They're already on another call."); }
+      });
+
+    await new Promise<void>((resolve, reject) => {
+      channel.subscribe((state: string) => {
+        if (state === "SUBSCRIBED") resolve();
+        else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") reject(new Error("Could not connect to call signaling."));
+      });
+    });
+    channelRef.current = channel;
+  }, [userId, createOfferOnce, flushCandidates, sendSignal, disposeMedia]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const client = requireSupabase();
+    const inbox = client.channel(`oye-sun-call-inbox-${userId}`);
+    inbox.on("postgres_changes", {
+      event: "INSERT", schema: "public", table: "calls", filter: `callee_id=eq.${userId}`
+    }, async ({ new: inserted }: any) => {
+      const row = inserted as CallRow;
+      if (row.status !== "ringing" || row.callee_id !== userId) return;
+      if (callRef.current || busyRef.current) {
+        await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
+        return;
+      }
+      busyRef.current = true;
+      try {
+        await subscribeToCall(row);
+        callRef.current = row;
+        setCall(row);
+        setIncoming(true);
+        setStatus("Incoming call…");
+        const { data } = await client.from("profiles").select("display_name,username").eq("id", row.caller_id).maybeSingle();
+        setDisplayName(data?.display_name || data?.username || "Your friend");
+        ringTimerRef.current = window.setTimeout(async () => {
+          if (callRef.current?.id !== row.id || !incoming) return;
+          await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
+          await sendSignal("call-ended", {});
+          disposeMedia();
+        }, 45000);
+      } catch (subscribeError) {
+        console.error("Incoming call setup failed", subscribeError);
+        busyRef.current = false;
+      }
+    }).subscribe();
+    return () => { void client.removeChannel(inbox); };
+  }, [userId, subscribeToCall, sendSignal, disposeMedia, incoming]);
+
+  useEffect(() => {
+    if (!call || incoming || status !== "Connected") return;
+    const element = speakerElementRef.current;
+    if (element) element.muted = speakerMuted;
+  }, [speakerMuted, call, incoming, status]);
+
+  useEffect(() => () => {
+    clearTimers();
+    if (channelRef.current) void requireSupabase().removeChannel(channelRef.current);
+    pcRef.current?.close();
+    localRef.current?.getTracks().forEach(track => track.stop());
+  }, [clearTimers]);
+
+  async function startCall(kind: CallKind) {
+    if (!conversationId || !peerId || !enabled || callRef.current || busyRef.current) return;
+    setError("");
+    busyRef.current = true;
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === "video" });
+      localRef.current = media;
+      setLocalStream(media);
+      const { data, error: insertError } = await requireSupabase().from("calls").insert({
+        conversation_id: conversationId, caller_id: userId, callee_id: peerId, kind, status: "ringing"
+      }).select("*").single();
+      if (insertError) throw insertError;
+      const row = data as CallRow;
+      callRef.current = row;
+      setCall(row);
+      setDisplayName(peerName || "Your friend");
+      setIncoming(false);
+      setStatus("Ringing…");
+      await subscribeToCall(row);
+      createPeer(media);
+      // The callee may accept while our private channel is still connecting.
+      const { data: fresh } = await requireSupabase().from("calls").select("status").eq("id", row.id).maybeSingle();
+      if (fresh?.status === "accepted") await createOfferOnce();
+      ringTimerRef.current = window.setTimeout(async () => {
+        if (callRef.current?.id !== row.id || elapsedTimerRef.current !== null) return;
+        await requireSupabase().from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
+        await sendSignal("call-ended", {});
+        disposeMedia();
+      }, 45000);
+    } catch (callError) {
+      console.error("Could not start call", callError);
+      setError(callError instanceof Error ? callError.message : "Could not start the call. Check microphone and camera permissions.");
+      if (!callRef.current) {
+        localRef.current?.getTracks().forEach(track => track.stop());
+        localRef.current = null;
+        setLocalStream(null);
+        busyRef.current = false;
+      } else {
+        disposeMedia();
+      }
+    }
+  }
+
+  async function acceptCall() {
+    const row = callRef.current;
+    if (!row || !incoming) return;
+    setError("");
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: row.kind === "video" });
+      localRef.current = media;
+      setLocalStream(media);
+      const { error: updateError } = await requireSupabase().from("calls")
+        .update({ status: "accepted", updated_at: new Date().toISOString() })
+        .eq("id", row.id).eq("callee_id", userId);
+      if (updateError) throw updateError;
+      if (ringTimerRef.current !== null) window.clearTimeout(ringTimerRef.current);
+      setIncoming(false);
+      setStatus("Connecting…");
+      createPeer(media);
+      await sendSignal("call-accepted", {});
+    } catch (acceptError) {
+      setError(acceptError instanceof Error ? acceptError.message : "Could not accept the call. Check media permissions.");
+      localRef.current?.getTracks().forEach(track => track.stop());
+      localRef.current = null;
+      setLocalStream(null);
+    }
+  }
+
+  async function declineCall() {
+    const row = callRef.current;
+    if (row) {
+      await requireSupabase().from("calls").update({ status: "declined", updated_at: new Date().toISOString() }).eq("id", row.id).eq("callee_id", userId);
+      try { await sendSignal("call-declined", {}); } catch { /* remote may already have disconnected */ }
+    }
+    disposeMedia();
+  }
+
+  async function hangup() {
+    const row = callRef.current;
+    if (row) {
+      await requireSupabase().from("calls").update({ status: "ended", updated_at: new Date().toISOString() })
+        .eq("id", row.id).or(`caller_id.eq.${userId},callee_id.eq.${userId}`);
+      try { await sendSignal("call-ended", {}); } catch { /* remote may already have disconnected */ }
+    }
+    disposeMedia();
+  }
+
+  function toggleMute() {
+    if (!localRef.current) return;
+    const next = !muted;
+    localRef.current.getAudioTracks().forEach(track => { track.enabled = !next; });
+    setMuted(next);
+  }
+  function toggleCamera() {
+    if (!localRef.current) return;
+    const next = !cameraOff;
+    localRef.current.getVideoTracks().forEach(track => { track.enabled = !next; });
+    setCameraOff(next);
+  }
+  function toggleSpeaker() {
+    const next = !speakerMuted;
+    if (speakerElementRef.current) speakerElementRef.current.muted = next;
+    setSpeakerMuted(next);
+  }
+
+  const controls = enabled && slot ? createPortal(<div className="oye-call-buttons">
+    <button type="button" className="icon-button" title="Audio call" aria-label="Start audio call" disabled={!!call} onClick={() => void startCall("audio")}><Phone size={18} /></button>
+    <button type="button" className="icon-button" title="Video call" aria-label="Start video call" disabled={!!call} onClick={() => void startCall("video")}><Video size={18} /></button>
+  </div>, slot) : null;
+
+  return <>
+    {controls}
+    {call && <CallOverlay
+      call={call} incoming={incoming} peerName={displayName || peerName || "Your friend"}
+      status={status} elapsed={elapsed} localStream={localStream} remoteStream={remoteStream}
+      muted={muted} cameraOff={cameraOff} speakerMuted={speakerMuted} error={error}
+      onAccept={() => void acceptCall()} onDecline={() => void declineCall()}
+      onHangup={() => void hangup()} onMute={toggleMute} onCamera={toggleCamera} onSpeaker={toggleSpeaker}
+    />}
+    {!call && error && <div className="oye-call-error" role="alert">{error}<button type="button" onClick={() => setError("")} aria-label="Dismiss call error">×</button></div>}
+  </>;
+}
