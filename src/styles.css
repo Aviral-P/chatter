@@ -841,3 +841,18 @@ body{overflow:hidden}
     padding:6px;
   }
 }
+
+
+/* Mobile message gestures: vertical scrolling remains native; horizontal swipes are reserved for reply. */
+@media(max-width:650px){
+  .bubble{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  .bubble img,.bubble video,.bubble audio{touch-action:pan-y}
+  .reaction-picker .reaction-forward{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    min-height:34px;padding:6px 10px;border:2px solid var(--border);
+    border-radius:9px;background:#65dfbd;color:#20251f;
+    box-shadow:2px 2px 0 var(--border);font:900 11px 'Nunito',sans-serif;
+    white-space:nowrap;
+  }
+  .reaction-picker .reaction-forward:disabled{opacity:.45}
+}
