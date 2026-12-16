@@ -192,6 +192,8 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     if (offerStartedRef.current) return;
     const pc = pcRef.current;
     if (!pc || !channelRef.current) return;
+    if (ringTimerRef.current !== null) window.clearTimeout(ringTimerRef.current);
+    ringTimerRef.current = null;
     offerStartedRef.current = true;
     try {
       const offer = await pc.createOffer();
@@ -291,6 +293,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         }, 45000);
       } catch (subscribeError) {
         console.error("Incoming call setup failed", subscribeError);
+        await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
         busyRef.current = false;
       }
     }).subscribe();
@@ -342,6 +345,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         setLocalStream(null);
         busyRef.current = false;
       } else {
+        await requireSupabase().from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", callRef.current.id);
         disposeMedia();
       }
     }
@@ -355,10 +359,11 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: row.kind === "video" });
       localRef.current = media;
       setLocalStream(media);
-      const { error: updateError } = await requireSupabase().from("calls")
+      const { data: accepted, error: updateError } = await requireSupabase().from("calls")
         .update({ status: "accepted", updated_at: new Date().toISOString() })
-        .eq("id", row.id).eq("callee_id", userId);
+        .eq("id", row.id).eq("callee_id", userId).eq("status", "ringing").select("id").maybeSingle();
       if (updateError) throw updateError;
+      if (!accepted) throw new Error("This call is no longer available.");
       if (ringTimerRef.current !== null) window.clearTimeout(ringTimerRef.current);
       setIncoming(false);
       incomingRef.current = false;
