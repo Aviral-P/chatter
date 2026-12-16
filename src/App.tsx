@@ -245,7 +245,7 @@ export default function App() {
     if (!start || start.pointerId !== event.pointerId || messageHoldTriggeredRef.current) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    const towardEdge = start.message.sender_id === userId ? dx < -42 : dx > 42;
+    const towardEdge = start.message.sender_id === userId ? dx > 42 : dx < -42;
     if (towardEdge && Math.abs(dx) > Math.abs(dy) * 1.25) {
       setReplyTo(start.message);
       setReactionPickerFor(null);
