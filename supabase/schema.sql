@@ -22,6 +22,25 @@ create table if not exists public.friendships (
   check(requester_id <> addressee_id)
 );
 
+create table if not exists public.status_updates (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  content text,
+  media_path text,
+  media_type text,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '24 hours'),
+  check(content is not null or media_path is not null)
+);
+create index if not exists status_updates_user_created_idx on public.status_updates(user_id,created_at desc);
+create index if not exists status_updates_expiry_idx on public.status_updates(expires_at);
+create table if not exists public.status_views (
+  status_id uuid not null references public.status_updates(id) on delete cascade,
+  viewer_id uuid not null references public.profiles(id) on delete cascade,
+  viewed_at timestamptz not null default now(),
+  primary key(status_id,viewer_id)
+);
+
 create table if not exists public.conversations (
   id uuid primary key default gen_random_uuid(),
   type text not null check(type in ('direct','group')),
@@ -90,10 +109,17 @@ as $$ select exists(select 1 from public.conversation_members where conversation
 
 create or replace function public.is_friend(other uuid)
 returns boolean language sql stable security definer set search_path=public
-as $$ select exists(
+as $ select exists(
   select 1 from public.friendships where status='accepted'
   and ((requester_id=auth.uid() and addressee_id=other) or (requester_id=other and addressee_id=auth.uid()))
-) $$;
+) $;
+
+create or replace function public.are_friends(a uuid,b uuid)
+returns boolean language sql stable security definer set search_path=public
+as $ select exists(
+ select 1 from public.friendships f where f.status='accepted'
+ and ((f.requester_id=a and f.addressee_id=b) or (f.requester_id=b and f.addressee_id=a))
+) $;
 
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path=public
@@ -166,12 +192,26 @@ alter table public.messages enable row level security;
 alter table public.message_hidden enable row level security;
 alter table public.message_reactions enable row level security;
 alter table public.message_pins enable row level security;
+alter table public.status_updates enable row level security;
+alter table public.status_views enable row level security;
 
 create policy "profiles visible to signed in users" on public.profiles for select to authenticated using(true);
 create policy "users insert own profile" on public.profiles for insert to authenticated with check(id=auth.uid());
 create policy "users update own profile" on public.profiles for update to authenticated using(id=auth.uid()) with check(id=auth.uid());
 
 create policy "friendship participants read" on public.friendships for select to authenticated using(requester_id=auth.uid() or addressee_id=auth.uid());
+create policy "friends read active statuses" on public.status_updates for select to authenticated
+using(expires_at>now() and (user_id=auth.uid() or public.are_friends(user_id,auth.uid())));
+create policy "users create own statuses" on public.status_updates for insert to authenticated
+with check(user_id=auth.uid() and expires_at>now() and expires_at<=now()+interval '24 hours 1 minute');
+create policy "users delete own statuses" on public.status_updates for delete to authenticated using(user_id=auth.uid());
+create policy "status owners and viewers read views" on public.status_views for select to authenticated
+using(viewer_id=auth.uid() or exists(select 1 from public.status_updates s where s.id=status_id and s.user_id=auth.uid()));
+create policy "friends record status views" on public.status_views for insert to authenticated
+with check(viewer_id=auth.uid() and exists(select 1 from public.status_updates s where s.id=status_id and s.expires_at>now() and (s.user_id=auth.uid() or public.are_friends(s.user_id,auth.uid()))));
+grant select,insert,delete on public.status_updates to authenticated;
+grant select,insert on public.status_views to authenticated;
+grant execute on function public.are_friends(uuid,uuid) to authenticated;
 create policy "send friend request" on public.friendships for insert to authenticated with check(requester_id=auth.uid() and addressee_id<>auth.uid());
 create policy "recipient can respond" on public.friendships for update to authenticated using(addressee_id=auth.uid()) with check(addressee_id=auth.uid());
 
@@ -252,5 +292,14 @@ create policy "authenticated read chat media in conversations" on storage.object
         and public.is_conversation_member(m.conversation_id)
     )
   );
+insert into storage.buckets(id,name,public) values('status-media','status-media',false)
+on conflict(id) do update set public=false;
+create policy "users upload own status media" on storage.objects for insert to authenticated
+  with check(bucket_id='status-media' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy "friends read status media" on storage.objects for select to authenticated
+  using(bucket_id='status-media' and exists(
+    select 1 from public.status_updates s where s.media_path=storage.objects.name and s.expires_at>now()
+    and (s.user_id=auth.uid() or public.are_friends(s.user_id,auth.uid()))
+  ));
 
 -- After running this script, enable Realtime for public.messages in Database > Replication.
