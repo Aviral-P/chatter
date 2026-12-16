@@ -749,6 +749,7 @@ export default function App() {
       .from("conversations").select("*").eq("id", data).single();
     if (conversationError) { notify(conversationError.message); return; }
     const selected = { ...(conversation as Conversation), other_user_id: friend.id };
+    if (active?.id && active.id !== selected.id) await markConversationLeft(active.id);
     setActive(selected);
     setMobileChat(true);
     void loadConversations();
