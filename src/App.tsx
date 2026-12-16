@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip, Clock,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
-  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square, Pin, Forward, Sun, Moon
+  Bell, ShieldCheck, Smile, Menu, ChevronDown, Loader2, Camera, CheckCheck, Eye, EyeOff, Reply, Pencil, Mic, Square, Pin, Forward, Sun, Moon, Play, Pause
 } from "lucide-react";
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
@@ -137,6 +137,35 @@ function SetupScreen() {
     <a className="button primary inline-button" href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Open Supabase <span>↗</span></a>
     <p className="tiny muted">Never expose a Supabase service-role key in frontend code.</p>
   </div></div>;
+}
+
+
+function AudioMessagePlayer({ src, mine = false }: { src: string; mine?: boolean }) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const formatTime = (value: number) => {
+    if (!Number.isFinite(value)) return "0:00";
+    const seconds = Math.max(0, Math.floor(value));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  };
+  const toggle = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) void audio.play().catch(() => setPlaying(false));
+    else audio.pause();
+  };
+  return <div className={`audio-message-player ${mine ? "audio-message-mine" : ""}`}>
+    <audio ref={audioRef} src={src} preload="metadata" onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)} onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrent(0); }} />
+    <button type="button" className="audio-play-button" onClick={toggle} aria-label={playing ? "Pause voice message" : "Play voice message"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button>
+    <div className="audio-track-wrap">
+      <div className="audio-wave" aria-hidden="true">{Array.from({length:  30}, (_, i) => <i key={i} style={{height: `${[9,15,22,13,27,17,11,24,15,29,18,12,22,16,26,10,20,28,14,22,12,25,17,9,21,15,27,12,19,14][i]}px`}} />)}</div>
+      <input className="audio-seek" aria-label="Seek voice message" type="range" min="0" max={duration || 1} step="0.1" value={Math.min(current, duration || 1)} onChange={e => { const value = Number(e.target.value); if (audioRef.current) audioRef.current.currentTime = value; setCurrent(value); }} />
+      <div className="audio-time"><span>{formatTime(current)}</span><span>{formatTime(duration)}</span></div>
+    </div>
+    <span className="audio-message-tag">VOICE</span>
+  </div>;
 }
 
 export default function App() {
@@ -1259,7 +1288,7 @@ export default function App() {
                         {m.forwarded_from && <div className="forwarded-label"><Forward size={12} /> Forwarded</div>}
                         {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
                         {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
-                          {(m.signed_media_url || (!m.media_path ? m.media_url : null)) && (m.media_type?.startsWith("audio/") ? <audio controls preload="metadata" src={m.signed_media_url || m.media_url || undefined} className="message-audio" /> : m.media_type?.startsWith("video/") ? <video controls src={m.signed_media_url || m.media_url || undefined} className="message-media" /> : <a href={m.signed_media_url || m.media_url || undefined} target="_blank" rel="noreferrer"><img src={m.signed_media_url || m.media_url || undefined} className="message-media" alt="Shared media" /></a>)}
+                          {(m.signed_media_url || (!m.media_path ? m.media_url : null)) && (m.media_type?.startsWith("audio/") ? <AudioMessagePlayer src={m.signed_media_url || m.media_url || ""} mine={mine} /> : m.media_type?.startsWith("video/") ? <video controls src={m.signed_media_url || m.media_url || undefined} className="message-media" /> : <a href={m.signed_media_url || m.media_url || undefined} target="_blank" rel="noreferrer"><img src={m.signed_media_url || m.media_url || undefined} className="message-media" alt="Shared media" /></a>)}
                           {m.content && <p>{m.content}</p>}
                         </>}
                       </>}
@@ -1286,7 +1315,11 @@ export default function App() {
           </div>
           <form className="composer-wrap" onSubmit={sendMessage}>
             {replyTo && <div className="reply-composer"><span className="reply-composer-icon"><Reply size={15} /></span><div><small>REPLYING TO {replyTo.sender_id === userId ? "YOURSELF" : (replyTo.sender?.display_name || "MESSAGE").toUpperCase()}</small><b>{replyTo.deleted_for_everyone ? "This message was deleted" : replyTo.content || (replyTo.media_url ? "Attachment" : "Message")}</b></div><button type="button" className="icon-button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={16} /></button></div>}
-            {file && <div className="attachment-chip"><Paperclip size={14} />{file.name}{file.type.startsWith("audio/") && voicePreviewUrl && <audio controls src={voicePreviewUrl} className="voice-preview" />}<button type="button" onClick={() => { setFile(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={14} /></button></div>}
+            {file && <div className="attachment-preview-card">
+              <div className="attachment-preview-icon">{file.type.startsWith("audio/") ? <Mic size={19} /> : file.type.startsWith("video/") ? <Video size={19} /> : <ImageIcon size={19} />}</div>
+              <div className="attachment-preview-copy"><b>{file.name}</b><small>{file.type.startsWith("audio/") ? "Voice message" : file.type.startsWith("video/") ? "Video attachment" : "Photo attachment"} · {(file.size / 1048576).toFixed(1)} MB</small>{file.type.startsWith("audio/") && voicePreviewUrl && <AudioMessagePlayer src={voicePreviewUrl} />}</div>
+              <button type="button" className="attachment-remove" aria-label="Remove attachment" onClick={() => { setFile(null); if (voicePreviewUrl) URL.revokeObjectURL(voicePreviewUrl); setVoicePreviewUrl(null); if (fileRef.current) fileRef.current.value = ""; }}><X size={16} /></button>
+            </div>}
             <div className="composer">
               <button type="button" className="attach-button" title="Attach photo or video" onClick={() => fileRef.current?.click()} disabled={busy || isRecording}><Paperclip size={19} /></button>
               <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={e => setFile(e.target.files?.[0] || null)} />
@@ -1338,7 +1371,14 @@ export default function App() {
 
     {forwardingMessage && <Modal title="Forward message" onClose={() => { setForwardingMessage(null); setForwardTargetId(""); }}>
       <div className="forward-modal">
-        <div className="forward-preview"><Forward size={15} /><span>{forwardingMessage.content || (forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video attachment" : "Photo attachment")}</span></div>
+        <div className="forward-preview-card">
+          <div className="forward-preview-heading"><Forward size={14} /><span>FORWARDING MESSAGE</span></div>
+          <div className="forward-preview-content">
+            {forwardingMessage.media_type?.startsWith("image/") && (forwardingMessage.signed_media_url || forwardingMessage.media_url) && <img src={forwardingMessage.signed_media_url || forwardingMessage.media_url || ""} alt="Attachment preview" />}
+            <div className="forward-preview-icon">{forwardingMessage.media_type?.startsWith("audio/") ? <Mic size={20} /> : forwardingMessage.media_type?.startsWith("video/") ? <Video size={20} /> : <MessageCircle size={20} />}</div>
+            <div><b>{forwardingMessage.content || (forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video attachment" : "Photo attachment")}</b><small>{forwardingMessage.media_type?.startsWith("audio/") ? "Audio message" : forwardingMessage.media_type?.startsWith("video/") ? "Video" : forwardingMessage.media_type?.startsWith("image/") ? "Photo" : "Text message"} · Original message stays in its chat</small></div>
+          </div>
+        </div>
         <label>Choose a conversation
           <select className="input" value={forwardTargetId} onChange={e => setForwardTargetId(e.target.value)}>
             <option value="">Select a chat…</option>
