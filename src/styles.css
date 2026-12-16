@@ -1122,3 +1122,105 @@ body{overflow:hidden}
   .topbar-actions .mobile-group-action svg{width:18px;height:18px}
   .topbar-actions .desktop{display:none!important}
 }
+
+
+/* Desktop + mobile message actions: keep controls in their own row, never on top of bubbles. */
+.message-with-menu{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:auto auto!important;
+  align-items:start!important;
+  row-gap:5px!important;
+}
+.message-with-menu>.bubble{
+  grid-column:1!important;grid-row:1!important;
+  justify-self:start!important;
+  z-index:auto!important;
+}
+.message-line.mine .message-with-menu>.bubble{justify-self:end!important}
+.message-with-menu>.message-actions{
+  grid-column:1!important;grid-row:2!important;
+  justify-self:start!important;
+  display:flex!important;
+  flex-direction:row!important;
+  flex-wrap:wrap!important;
+  align-items:center!important;
+  gap:5px!important;
+  position:relative!important;
+  inset:auto!important;
+  transform:none!important;
+  margin:0!important;padding:0!important;
+  width:max-content!important;max-width:100%!important;
+  min-height:0!important;
+  opacity:0!important;
+  visibility:hidden!important;
+  z-index:2!important;
+}
+.message-line.mine .message-with-menu>.message-actions{justify-self:end!important}
+.message-line:hover .message-with-menu>.message-actions,
+.message-line:focus-within .message-with-menu>.message-actions,
+.message-line.has-open-actions .message-with-menu>.message-actions{
+  opacity:1!important;visibility:visible!important;
+}
+.message-with-menu>.message-actions .tiny-button{
+  width:27px!important;height:27px!important;min-width:27px!important;
+  border-radius:9px!important;opacity:1!important;visibility:visible!important;
+}
+.message-actions>.reaction-picker{
+  position:static!important;
+  inset:auto!important;
+  transform:none!important;
+  display:flex!important;
+  flex:0 1 auto!important;
+  flex-wrap:nowrap!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:2px!important;
+  width:max-content!important;
+  max-width:min(330px,calc(100vw - 48px))!important;
+  min-width:0!important;
+  overflow-x:auto!important;
+  padding:3px 6px!important;
+  margin:0!important;
+  border:1px solid color-mix(in srgb,var(--border) 30%,transparent)!important;
+  border-radius:999px!important;
+  background:var(--panel)!important;
+  box-shadow:2px 2px 0 var(--border)!important;
+  scrollbar-width:none;
+}
+.message-actions>.reaction-picker::-webkit-scrollbar{display:none}
+.message-actions>.reaction-picker button{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 31px!important;width:31px!important;height:31px!important;min-width:31px!important;
+  padding:0!important;border:0!important;border-radius:50%!important;
+  background:transparent!important;color:var(--text)!important;
+  box-shadow:none!important;font-size:19px!important;line-height:1;
+}
+.message-actions>.reaction-picker button:hover{background:var(--surface-2)!important;transform:scale(1.06)}
+.message-actions>.message-menu{
+  top:calc(100% + 5px)!important;bottom:auto!important;
+  left:0!important;right:auto!important;
+  z-index:120!important;
+}
+.message-line.mine .message-actions>.message-menu{left:auto!important;right:0!important}
+.message-with-menu>.message-reactions{grid-column:1/-1!important;grid-row:3!important;margin-top:0!important}
+.message-line.mine .message-with-menu>.message-reactions{justify-self:end!important}
+.message-line.has-open-actions{z-index:4!important}
+.message-line.has-open-actions .message-content{z-index:auto!important}
+.message-line.has-open-actions .message-with-menu{z-index:auto!important}
+@media(max-width:650px){
+  .message-with-menu>.message-actions{
+    opacity:1!important;visibility:visible!important;
+    width:100%!important;max-width:100%!important;
+  }
+  .message-line.mine .message-with-menu>.message-actions{justify-content:flex-end!important}
+  .message-line:not(.mine) .message-with-menu>.message-actions{justify-content:flex-start!important}
+  .message-actions>.reaction-picker{
+    max-width:calc(100vw - 100px)!important;
+    padding:2px 4px!important;
+  }
+  .message-actions>.reaction-picker button{
+    flex-basis:29px!important;width:29px!important;height:29px!important;min-width:29px!important;
+    font-size:18px!important;
+  }
+}
