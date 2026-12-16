@@ -893,6 +893,7 @@ export default function App() {
     setBusy(true);
     try {
       const id = active.id;
+      await markConversationLeft(id);
       const { error } = await requireSupabase().rpc("leave_group", { p_conversation_id: id });
       if (error) throw error;
       setGroupDetailsOpen(false); setActive(null); setMessages([]);
@@ -1165,7 +1166,7 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function signOut() { sendTyping(false); await requireSupabase().auth.signOut(); setActive(null); setConversations([]); setMessages([]); }
+  async function signOut() { sendTyping(false); if (active?.id) await markConversationLeft(active.id); await requireSupabase().auth.signOut(); setActive(null); setConversations([]); setMessages([]); }
 
   if (!sessionReady) return <div className="loading-screen"><img className="loading-mascot" src="/oye-sun-mascot.svg" alt="" /><b>Oye Sun!</b><span>Apna adda saj raha hai…</span></div>;
   if (!isSupabaseConfigured) return <SetupScreen />;
