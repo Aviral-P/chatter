@@ -694,3 +694,21 @@ h1,h2,h3,.brand,.sidebar-intro h2,.welcome-panel h2,.auth-form-wrap h2,.modal-he
 .disappearing-control{display:flex;align-items:center;gap:6px;padding:7px 9px;border:2px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:2px 2px 0 var(--border);color:var(--muted);font-size:12px;flex:none}
 .disappearing-control select{max-width:116px;border:0;outline:0;background:transparent;color:var(--text);font:800 11px 'Nunito',sans-serif;cursor:pointer}
 @media(max-width:650px){.disappearing-control{padding:6px;gap:3px}.disappearing-control select{max-width:88px;font-size:10px}}
+
+
+/* Oye Sun! 24-hour Status stories */
+.status-panel{display:grid;gap:13px}
+.status-panel .modal-form{gap:10px}
+.status-list-heading{font:10px 'Bungee',sans-serif;letter-spacing:.7px;color:var(--muted);padding:8px 2px 2px}
+.status-row{border:2px solid var(--border);border-radius:13px;background:var(--surface);box-shadow:2px 2px 0 var(--border);overflow:hidden}
+.status-open{width:100%;display:flex;align-items:center;gap:11px;padding:11px;background:transparent;border:0;color:var(--text);text-align:left;cursor:pointer}
+.status-open .friend-copy{flex:1;min-width:0}
+.status-open .friend-copy small{display:block;color:var(--muted);font-size:11px}
+.status-view-count{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:900;color:var(--accent)}
+.status-viewer{display:grid;gap:10px;padding:13px;border:2px solid var(--border);border-radius:14px;background:var(--surface-2)}
+.status-viewer-head{display:flex;justify-content:space-between;align-items:center}
+.status-viewer-media{width:100%;max-height:360px;object-fit:contain;border-radius:10px;background:#171717}
+.status-viewer>p{margin:0;white-space:pre-wrap;font-weight:800}
+.status-viewer>small{display:flex;align-items:center;gap:5px;color:var(--muted);font-weight:900}
+.status-viewer-person{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:900}
+@media(max-width:650px){.status-viewer-media{max-height:48vh}}
