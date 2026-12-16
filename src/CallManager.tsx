@@ -59,7 +59,7 @@ function CallOverlay({
       <video ref={localVideo} autoPlay muted playsInline className="oye-call-local" />
       <span className="oye-call-peer-label">{peerName}</span>
     </div>}
-    {call.kind === "audio" && <audio ref={remoteAudio} autoPlay />}
+    {call.kind === "audio" && <audio ref={remoteAudio} autoPlay muted={speakerMuted} />
     <section className="oye-call-card">
       {call.kind === "audio" && <div className="oye-call-avatar">{peerName.trim().slice(0, 1).toUpperCase() || "?"}</div>}
       <span className="oye-call-kicker">{incoming ? "INCOMING CALL" : call.kind === "video" ? "VIDEO CALL" : "VOICE CALL"}</span>
@@ -93,6 +93,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   const callRef = useRef<CallRow | null>(null);
+  const incomingRef = useRef(false);
   const channelRef = useRef<any>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localRef = useRef<MediaStream | null>(null);
@@ -100,7 +101,6 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   const ringTimerRef = useRef<number | null>(null);
   const elapsedTimerRef = useRef<number | null>(null);
   const offerStartedRef = useRef(false);
-  const speakerElementRef = useRef<HTMLAudioElement | null>(null);
   const busyRef = useRef(false);
 
   useEffect(() => {
@@ -281,7 +281,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         const { data } = await client.from("profiles").select("display_name,username").eq("id", row.caller_id).maybeSingle();
         setDisplayName(data?.display_name || data?.username || "Your friend");
         ringTimerRef.current = window.setTimeout(async () => {
-          if (callRef.current?.id !== row.id || !incoming) return;
+          if (callRef.current?.id !== row.id || !incomingRef.current) return;
           await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
           await sendSignal("call-ended", {});
           disposeMedia();
@@ -292,7 +292,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       }
     }).subscribe();
     return () => { void client.removeChannel(inbox); };
-  }, [userId, subscribeToCall, sendSignal, disposeMedia, incoming]);
+  }, [userId, subscribeToCall, sendSignal, disposeMedia]);
 
   useEffect(() => {
     if (!call || incoming || status !== "Connected") return;
