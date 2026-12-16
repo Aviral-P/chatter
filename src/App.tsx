@@ -1229,7 +1229,7 @@ export default function App() {
                     <div className="message-actions">
                       <button className="icon-button tiny-button" title="Add reaction" onClick={() => { setReactionPickerFor(reactionPickerFor === m.id ? null : m.id); setMenuMessage(null); }}><Smile size={15} /></button>
                       <button className="icon-button tiny-button" onClick={() => setMenuMessage(menuMessage === m.id ? null : m.id)}><MoreHorizontal size={15} /></button>
-                      {reactionPickerFor === m.id && <div className="reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => void toggleReaction(m, emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}<button type="button" className="reaction-forward" onClick={() => { setForwardingMessage(m); setForwardTargetId(""); setReactionPickerFor(null); }} disabled={m.deleted_for_everyone}><Forward size={17} /><span>Forward</span></button></div>}
+                      {reactionPickerFor === m.id && <div className="reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => void toggleReaction(m, emoji)} aria-label={`React ${emoji}`}>{emoji}</button>)}</div>}
                       {menuMessage === m.id && <div className="message-menu">
                         {!m.deleted_for_everyone && <button onClick={() => void togglePinnedMessage(m)}><Pin size={14} /> {pinnedMessageIds.includes(m.id) ? "Unpin message" : "Pin message"}</button> }
                         <button onClick={() => { setForwardingMessage(m); setForwardTargetId(""); setMenuMessage(null); }} disabled={m.deleted_for_everyone}><Forward size={14} /> Forward</button>
