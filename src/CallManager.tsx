@@ -351,10 +351,17 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   useEffect(() => {
     if (!userId) return;
     const client = requireSupabase();
-    const inbox = client.channel(`oye-sun-call-inbox-${userId}`, { config: { private: true } });
-    inbox.on("broadcast", { event: "call-invite" }, async ({ payload }: any) => {
-      const row = payload?.record as CallRow | undefined;
-      if (!row?.id || row.status !== "ringing" || row.callee_id !== userId) return;
+    // Calls are already in supabase_realtime and protected by participant-only RLS.
+    // Use a public Postgres Changes channel here; private=true is for Broadcast authorization.
+    const inbox = client.channel(`oye-sun-call-inbox-${userId}`);
+    inbox.on("postgres_changes", {
+      event: "INSERT",
+      schema: "public",
+      table: "calls",
+      filter: `callee_id=eq.${userId}`
+    }, async ({ new: inserted }: any) => {
+      const row = inserted as CallRow;
+      if (row.status !== "ringing" || row.callee_id !== userId) return;
       if (callRef.current || busyRef.current) {
         await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
         return;
@@ -380,9 +387,10 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
         busyRef.current = false;
       }
-    }).subscribe((state: string) => {
+    }).subscribe((state: string, error?: Error) => {
+      console.info("[Oye Sun calling] inbox subscription:", state, error || "");
       if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
-        console.error("Call inbox channel unavailable:", state);
+        console.error("Call inbox channel unavailable:", state, error);
       }
     });
     return () => { void client.removeChannel(inbox); };
