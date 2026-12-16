@@ -1102,7 +1102,7 @@ export default function App() {
       <div className="topbar-tag">Apne log. Apni baatein.</div>
       <div className="topbar-actions">
         <button className="theme-toggle" type="button" onClick={() => setTheme(value => value === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === "dark" ? "Light" : "Dark"}</span></button>
-        <button className="button secondary desktop" onClick={() => void openStatuses()}><Eye size={16} /> Status</button>
+        <button className="button secondary status-action" type="button" onClick={() => void openStatuses()} aria-label="Open Status"><Eye size={16} /><span>Status</span></button>
         <button className="button secondary desktop" onClick={() => setGroupOpen(true)}><Plus size={16} /> Naya adda</button>
         <button className="profile-chip" onClick={() => setProfileOpen(true)}><Avatar profile={profile} size="sm" /><span>{profile.display_name}</span><ChevronDown size={14} /></button>
       </div>
