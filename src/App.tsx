@@ -925,7 +925,7 @@ export default function App() {
   async function viewStatus(status: any) {
     setViewingStatusId(status.id); setStatusViewers([]);
     if (status.user_id !== userId) {
-      const { error } = await requireSupabase().from("status_views").upsert({ status_id: status.id, viewer_id: userId }, { onConflict: "status_id,viewer_id" });
+      const { error } = await requireSupabase().from("status_views").upsert({ status_id: status.id, viewer_id: userId }, { onConflict: "status_id,viewer_id", ignoreDuplicates: true });
       if (error) notify(error.message);
       await loadStatuses();
     } else {
