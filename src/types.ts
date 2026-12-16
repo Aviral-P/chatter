@@ -30,6 +30,7 @@ export type Message = MessageMediaFields & {
   media_url: string | null;
   media_type: string | null;
   deleted_for_everyone: boolean;
+  is_system?: boolean;
   reply_to_id?: string | null;
   edited_at?: string | null;
   forwarded_from?: string | null;
