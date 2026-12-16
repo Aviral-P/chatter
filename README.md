@@ -57,7 +57,7 @@ Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to Vercel Project → Setti
 
 ## Important notes before inviting friends
 - Auth sessions persist in each user's browser. Friends sign in once on a device/browser and remain signed in unless they sign out, clear browser data, or their session is revoked. A Vercel link cannot silently sign a person into a different device/browser; each person must authenticate at least once.
-- This starter uses public Storage URLs for easy media previews. Do not use it for sensitive media without changing to private buckets and signed URLs.
+- Profile avatars use public Storage URLs. Chat attachments use a private Storage bucket and short-lived signed URLs; access is restricted to authenticated members of the conversation.
 - This is not end-to-end encrypted. Supabase TLS and database access policies are not E2EE.
 - For production hardening, add pagination/virtualization, upload size/type limits, group admin controls, block/report, rate limits, spam protection, account deletion, password reset, and a privacy/security review.
 - The current SQL is a starting point. Review policies before exposing a public instance to a large audience.
