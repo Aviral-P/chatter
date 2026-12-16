@@ -655,6 +655,21 @@ export default function App() {
   }, [userId, active?.id, loadMessages, loadConversations, loadPinnedMessages, notify]);
 
   useEffect(() => { if (active) loadMessages(active.id); }, [active?.id, loadMessages]);
+  useEffect(() => {
+    if (!active?.id || !userId) return;
+    const conversationId = active.id;
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        void markConversationLeft(conversationId);
+      } else {
+        viewedMessageIdsRef.current.clear();
+        void loadMessages(conversationId);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [active?.id, userId, loadMessages]);
+
   const latestVisibleMessageId = messages.length ? messages[messages.length - 1].id : null;
   useEffect(() => {
     if (!active?.id || !userId || document.visibilityState !== "visible") return;
