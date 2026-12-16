@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type TouchEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type TouchEvent, type PointerEvent } from "react";
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip, Clock,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
@@ -213,47 +213,55 @@ export default function App() {
   const preserveScrollHeightRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const messageHoldTimerRef = useRef<number | null>(null);
-  const messageTouchStartRef = useRef<{ x: number; y: number; message: Message } | null>(null);
+  const messagePointerStartRef = useRef<{ x: number; y: number; message: Message; pointerId: number } | null>(null);
   const messageHoldTriggeredRef = useRef(false);
   const clearMessageHold = () => {
     if (messageHoldTimerRef.current !== null) window.clearTimeout(messageHoldTimerRef.current);
     messageHoldTimerRef.current = null;
   };
-  const startMessageTouch = (event: TouchEvent, message: Message) => {
-    if (event.touches.length !== 1 || message.deleted_for_everyone) return;
+  const startMessagePointer = (event: PointerEvent<HTMLDivElement>, message: Message) => {
+    if (event.pointerType !== "touch" || message.deleted_for_everyone) return;
+    if (event.button !== 0) return;
     clearMessageHold();
-    const touch = event.touches[0];
-    messageTouchStartRef.current = { x: touch.clientX, y: touch.clientY, message };
+    messagePointerStartRef.current = { x: event.clientX, y: event.clientY, message, pointerId: event.pointerId };
     messageHoldTriggeredRef.current = false;
     messageHoldTimerRef.current = window.setTimeout(() => {
       messageHoldTriggeredRef.current = true;
       setMenuMessage(null);
       setReactionPickerFor(message.id);
-    }, 480);
+    }, 520);
   };
-  const moveMessageTouch = (event: TouchEvent) => {
-    const start = messageTouchStartRef.current;
-    if (!start || !event.touches.length) return;
-    const touch = event.touches[0];
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) clearMessageHold();
+  const moveMessagePointer = (event: PointerEvent<HTMLDivElement>) => {
+    const start = messagePointerStartRef.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearMessageHold();
   };
-  const endMessageTouch = (event: TouchEvent) => {
+  const endMessagePointer = (event: PointerEvent<HTMLDivElement>) => {
     clearMessageHold();
-    const start = messageTouchStartRef.current;
-    messageTouchStartRef.current = null;
-    if (!start || messageHoldTriggeredRef.current || !event.changedTouches.length) return;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    const towardWall = start.message.sender_id === userId ? dx > 44 : dx < -44;
-    if (towardWall && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    const start = messagePointerStartRef.current;
+    messagePointerStartRef.current = null;
+    if (!start || start.pointerId !== event.pointerId || messageHoldTriggeredRef.current) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    const towardEdge = start.message.sender_id === userId ? dx < -42 : dx > 42;
+    if (towardEdge && Math.abs(dx) > Math.abs(dy) * 1.25) {
       setReplyTo(start.message);
       setReactionPickerFor(null);
       setMenuMessage(null);
     }
   };
+  useEffect(() => {
+    if (!reactionPickerFor) return;
+    const closeOnOutsideTap = (event: globalThis.PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest(".reaction-picker")) return;
+      setReactionPickerFor(null);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideTap);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideTap);
+  }, [reactionPickerFor]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("chatter-theme", theme); } catch { /* storage may be unavailable */ }
@@ -1203,7 +1211,7 @@ export default function App() {
                 <div className="message-content">
                   <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{m.edited_at && <span className="message-edited"> · Edited</span>}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
                   <div className="message-with-menu">
-                    <div className={`bubble ${mine ? "mine" : ""} ${m.deleted_for_everyone ? "bubble-deleted" : ""}`} onTouchStart={e => startMessageTouch(e, m)} onTouchMove={moveMessageTouch} onTouchEnd={endMessageTouch} onTouchCancel={() => { clearMessageHold(); messageTouchStartRef.current = null; }}>
+                    <div className={`bubble ${mine ? "mine" : ""} ${m.deleted_for_everyone ? "bubble-deleted" : ""}`} onPointerDown={e => startMessagePointer(e, m)} onPointerMove={moveMessagePointer} onPointerUp={endMessagePointer} onPointerCancel={() => { clearMessageHold(); messagePointerStartRef.current = null; }}>
                       {editingMessageId === m.id ? <div className="message-edit-form">
                         <textarea className="message-edit-input" value={editDraft} onChange={e => setEditDraft(e.target.value)} rows={3} autoFocus aria-label="Edit message" />
                         <div className="message-edit-actions">
