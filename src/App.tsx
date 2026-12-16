@@ -700,9 +700,9 @@ export default function App() {
         const messageId = (entry.target as HTMLElement).dataset.messageId;
         if (!messageId || viewedMessageIdsRef.current.has(messageId)) return;
         viewedMessageIdsRef.current.add(messageId);
-        const write = requireSupabase().rpc("mark_message_viewed", { p_message_id: messageId }).then(({ error }) => {
+        const write: Promise<void> = requireSupabase().rpc("mark_message_viewed", { p_message_id: messageId }).then(({ error }) => {
           if (error) { viewedMessageIdsRef.current.delete(messageId); notify(error.message); }
-        }).then(() => undefined);
+        }).then((): void => {});
         pendingMessageViewWritesRef.current.add(write);
         void write.finally(() => pendingMessageViewWritesRef.current.delete(write));
       });
