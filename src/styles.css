@@ -712,3 +712,71 @@ h1,h2,h3,.brand,.sidebar-intro h2,.welcome-panel h2,.auth-form-wrap h2,.modal-he
 .status-viewer>small{display:flex;align-items:center;gap:5px;color:var(--muted);font-weight:900}
 .status-viewer-person{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:900}
 @media(max-width:650px){.status-viewer-media{max-height:48vh}}
+
+
+/* Responsive layout pass: keep the app inside the viewport and scroll only content areas. */
+html,body,#root{width:100%;min-width:320px;min-height:100%;margin:0}
+body{overflow:hidden}
+.app-shell{width:100%;height:100dvh;min-height:0;overflow:hidden}
+.topbar{min-width:0;max-width:100%;gap:clamp(8px,1.5vw,17px)}
+.topbar .brand{flex:none;white-space:nowrap}
+.topbar-actions{min-width:0;gap:clamp(6px,1vw,12px)}
+.workspace{width:100%;min-width:0;min-height:0;overflow:hidden}
+.sidebar,.chat-panel{min-width:0;min-height:0;overflow:hidden}
+.chat-panel{display:flex;flex-direction:column}
+.chat-header,.composer-wrap{flex:none;min-width:0}
+.messages-scroll{min-height:0;min-width:0;overscroll-behavior:contain}
+.list-scroll{min-height:0;overscroll-behavior:contain}
+.status-action{flex:none;white-space:nowrap}
+.modal-backdrop{padding:clamp(10px,2vw,20px);overflow:hidden}
+.modal-card{width:min(100%,480px);max-height:calc(100dvh - 32px);min-width:0;overscroll-behavior:contain}
+.status-panel{min-width:0}
+.status-viewer{min-width:0;max-height:calc(100dvh - 170px);overflow:auto;overscroll-behavior:contain}
+.status-viewer-media{display:block;max-width:100%;max-height:min(42dvh,360px);object-fit:contain}
+.status-open,.status-row,.friend-copy{min-width:0}
+.status-open .friend-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+@media(min-width:1200px){
+  .workspace{grid-template-columns:minmax(280px,330px) minmax(0,1fr)}
+  .modal-card{max-height:calc(100dvh - 48px)}
+}
+@media(max-width:850px){
+  .topbar{padding-inline:clamp(10px,2vw,17px)}
+  .topbar .brand{font-size:clamp(17px,2.4vw,22px)}
+  .topbar-actions{gap:6px}
+  .profile-chip{min-width:0}
+  .profile-chip span:not(.avatar){max-width:90px}
+  .workspace{grid-template-columns:minmax(245px,290px) minmax(0,1fr)}
+}
+@media(max-width:650px){
+  .app-shell{height:100dvh;min-height:0}
+  .topbar{height:58px;padding:0 10px;gap:7px}
+  .topbar .brand{font-size:18px;gap:6px}
+  .topbar .brand-mark-art{width:31px;height:31px}
+  .topbar-actions{gap:5px}
+  .topbar-actions .status-action{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;padding:0;min-width:38px}
+  .topbar-actions .status-action span{display:none}
+  .topbar-actions .theme-toggle{width:38px;height:38px;padding:0;justify-content:center}
+  .topbar-actions .theme-toggle span{display:none}
+  .profile-chip{padding:0;gap:0}
+  .profile-chip .avatar{width:33px;height:33px}
+  .workspace{height:calc(100dvh - 58px);min-height:0}
+  .sidebar,.chat-panel{height:100%;max-height:100%}
+  .chat-panel{inset:0}
+  .messages-scroll{flex:1 1 auto;min-height:0;padding-bottom:12px}
+  .composer-wrap{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .modal-backdrop{padding:10px;align-items:center}
+  .modal-card{width:100%;max-height:calc(100dvh - 20px);padding:15px;border-radius:16px}
+  .modal-header{margin-bottom:12px}
+  .status-panel{gap:9px}
+  .status-viewer{max-height:calc(100dvh - 190px);padding:10px}
+  .status-viewer-media{max-height:38dvh}
+}
+@media(max-width:380px){
+  .topbar{padding-inline:7px}
+  .topbar .brand{font-size:16px}
+  .topbar-actions{gap:3px}
+  .topbar-actions .status-action,.topbar-actions .theme-toggle{width:34px;height:34px;min-width:34px}
+  .profile-chip .avatar{width:30px;height:30px}
+}
+@media(prefers-reduced-motion:reduce){.status-action{transition:none}}
