@@ -175,6 +175,12 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
   const [mobileChat, setMobileChat] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [statusRows, setStatusRows] = useState<any[]>([]);
+  const [statusText, setStatusText] = useState("");
+  const [statusFile, setStatusFile] = useState<File | null>(null);
+  const [statusViewers, setStatusViewers] = useState<any[]>([]);
+  const [viewingStatusId, setViewingStatusId] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
@@ -882,6 +888,57 @@ export default function App() {
     if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
   }
 
+  async function loadStatuses() {
+    const client = requireSupabase();
+    const { data, error } = await client.from("status_updates").select("*, profile:profiles!status_updates_user_id_fkey(*)").gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false });
+    if (error) { notify(error.message); return; }
+    const rows = await Promise.all((data || []).map(async (row: any) => {
+      const [{ data: seen }, { count }] = await Promise.all([
+        client.from("status_views").select("viewer_id").eq("status_id", row.id).eq("viewer_id", userId).maybeSingle(),
+        client.from("status_views").select("*", { count: "exact", head: true }).eq("status_id", row.id)
+      ]);
+      const signed = row.media_path ? await client.storage.from("status-media").createSignedUrl(row.media_path, 1800) : null;
+      return { ...row, viewed: !!seen, view_count: count || 0, media_url: signed?.data?.signedUrl || null };
+    }));
+    setStatusRows(rows);
+  }
+  async function openStatuses() { setStatusOpen(true); await loadStatuses(); }
+  async function postStatus(e: FormEvent) {
+    e.preventDefault();
+    if (!statusText.trim() && !statusFile) return;
+    setBusy(true);
+    try {
+      let media_path: string | null = null;
+      if (statusFile) {
+        if (!statusFile.type.startsWith("image/") && !statusFile.type.startsWith("video/")) throw new Error("Choose an image or video.");
+        if (statusFile.size > 25 * 1024 * 1024) throw new Error("Status media must be 25 MB or smaller.");
+        media_path = `${userId}/${crypto.randomUUID()}-${statusFile.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+        const { error } = await requireSupabase().storage.from("status-media").upload(media_path, statusFile);
+        if (error) throw error;
+      }
+      const { error } = await requireSupabase().from("status_updates").insert({ user_id: userId, content: statusText.trim() || null, media_path, media_type: statusFile?.type || null });
+      if (error) throw error;
+      setStatusText(""); setStatusFile(null); await loadStatuses(); notify("Status posted for 24 hours!");
+    } catch (error) { notify(error instanceof Error ? error.message : "Could not post status."); }
+    finally { setBusy(false); }
+  }
+  async function viewStatus(status: any) {
+    setViewingStatusId(status.id); setStatusViewers([]);
+    if (status.user_id !== userId) {
+      const { error } = await requireSupabase().from("status_views").upsert({ status_id: status.id, viewer_id: userId }, { onConflict: "status_id,viewer_id" });
+      if (error) notify(error.message);
+      await loadStatuses();
+    } else {
+      const { data, error } = await requireSupabase().from("status_views").select("viewer_id,viewed_at,profile:profiles!status_views_viewer_id_fkey(*)").eq("status_id", status.id).order("viewed_at", { ascending: false });
+      if (error) notify(error.message); else setStatusViewers(data || []);
+    }
+  }
+  async function deleteStatus(statusId: string) {
+    const { error } = await requireSupabase().from("status_updates").delete().eq("id", statusId);
+    if (error) { notify(error.message); return; }
+    setViewingStatusId(null); await loadStatuses(); notify("Status deleted.");
+  }
+
   async function sendMessage(e?: FormEvent) {
     e?.preventDefault(); if (!active || (!composer.trim() && !file)) return;
     setBusy(true);
@@ -1045,6 +1102,7 @@ export default function App() {
       <div className="topbar-tag">Apne log. Apni baatein.</div>
       <div className="topbar-actions">
         <button className="theme-toggle" type="button" onClick={() => setTheme(value => value === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === "dark" ? "Light" : "Dark"}</span></button>
+        <button className="button secondary desktop" onClick={() => void openStatuses()}><Eye size={16} /> Status</button>
         <button className="button secondary desktop" onClick={() => setGroupOpen(true)}><Plus size={16} /> Naya adda</button>
         <button className="profile-chip" onClick={() => setProfileOpen(true)}><Avatar profile={profile} size="sm" /><span>{profile.display_name}</span><ChevronDown size={14} /></button>
       </div>
@@ -1155,6 +1213,32 @@ export default function App() {
       </main>
     </div>
 
+    {statusOpen && <Modal title="Apne log ke Status" onClose={() => { setStatusOpen(false); setViewingStatusId(null); }}>
+      <div className="status-panel">
+        <form className="modal-form" onSubmit={postStatus}>
+          <label>Share a thought<input className="input" value={statusText} onChange={e => setStatusText(e.target.value)} maxLength={500} placeholder="Aaj ka scene kya hai?…" /></label>
+          <label>Add a photo or video<input className="input file-input" type="file" accept="image/*,video/*" onChange={e => setStatusFile(e.target.files?.[0] || null)} /></label>
+          {statusFile && <p className="tiny muted">{statusFile.name} · {(statusFile.size / 1048576).toFixed(1)} MB</p>}
+          <button className="button primary full" disabled={busy || (!statusText.trim() && !statusFile)}>{busy ? "Posting…" : "Post Status · 24h"}</button>
+        </form>
+        <div className="status-list-heading">RECENT STATUS UPDATES</div>
+        {statusRows.length ? statusRows.map(status => <div className="status-row" key={status.id}>
+          <button type="button" className="status-open" onClick={() => void viewStatus(status)}>
+            <Avatar profile={status.profile || { display_name: "Friend" }} />
+            <span className="friend-copy"><b>{status.user_id === userId ? "Your status" : status.profile?.display_name || "Friend"}</b><small>{status.viewed ? "Viewed" : "Tap to view"} · {new Date(status.created_at).toLocaleString()}</small></span>
+            {status.user_id === userId && <span className="status-view-count"><Eye size={14}/>{status.view_count}</span>}
+          </button>
+        </div>) : <Empty title="No status yet" text="Share a photo, video or thought. It'll disappear after 24 hours." />}
+        {viewingStatusId && (() => { const status = statusRows.find(row => row.id === viewingStatusId); if (!status) return null;
+          return <div className="status-viewer">
+            <div className="status-viewer-head"><b>{status.user_id === userId ? "Your status" : status.profile?.display_name || "Friend"}</b><button type="button" className="icon-button" onClick={() => setViewingStatusId(null)}><X size={16}/></button></div>
+            {status.media_url && (status.media_type?.startsWith("video/") ? <video className="status-viewer-media" src={status.media_url} controls playsInline /> : <img className="status-viewer-media" src={status.media_url} alt="Status" />)}
+            {status.content && <p>{status.content}</p>}
+            {status.user_id === userId ? <><small><Eye size={14}/> {status.view_count} views</small>{statusViewers.map(view => <div className="status-viewer-person" key={view.viewer_id}><Avatar profile={view.profile} size="sm"/><span>{view.profile?.display_name || "Friend"}</span></div>)}<button className="button danger full" onClick={() => void deleteStatus(status.id)}>Delete status</button></> : <small>Disappears after 24 hours</small>}
+          </div>;
+        })()}
+      </div>
+    </Modal>}
     {profileOpen && <Modal title="Your profile" onClose={() => setProfileOpen(false)}>
       <form className="modal-form" onSubmit={saveProfile}>
         <div className="profile-preview"><Avatar profile={{ ...profile, display_name: profileName }} size="lg" /><div><b>{profileName || profile.display_name}</b><small>@{profileUsername || profile.username}</small></div></div>
