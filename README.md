@@ -24,7 +24,7 @@ A friends-first messaging app built with React, TypeScript, Vite and Supabase.
 1. Install Node.js 20+.
 2. Create a Supabase project at https://supabase.com.
 3. In Supabase SQL Editor, run the entire `supabase/schema.sql` script.
-4. Run `supabase/calls.sql` after `supabase/schema.sql`. This creates the calls table, participant-only database policies, private Realtime signaling permissions and adds `public.calls` to the `supabase_realtime` publication.
+4. Run `supabase/calls.sql` after `supabase/schema.sql`. This creates the calls table, participant-only database policies, private Realtime signaling permissions, a private Broadcast trigger for incoming-call invitations and adds `public.calls` to the `supabase_realtime` publication. If the calls table was already created before the inbox Broadcast fix, also run `supabase/call-inbox-broadcast.sql` to add the trigger and refresh the insert policy.
 5. Copy `.env.example` to `.env`:
    ```bash
    cp .env.example .env
