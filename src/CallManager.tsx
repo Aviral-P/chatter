@@ -4,6 +4,7 @@ import {
   Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, Video, Volume2, VolumeX
 } from "lucide-react";
 import { requireSupabase } from "./lib/supabase";
+import "./calling.css";
 
 type CallKind = "audio" | "video";
 type CallStatus = "ringing" | "accepted" | "declined" | "ended" | "missed";
@@ -262,7 +263,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   useEffect(() => {
     if (!userId) return;
     const client = requireSupabase();
-    const inbox = client.channel(`oye-sun-call-inbox-${userId}`);
+    const inbox = client.channel(`oye-sun-call-inbox-${userId}`, { config: { private: true } });
     inbox.on("postgres_changes", {
       event: "INSERT", schema: "public", table: "calls", filter: `callee_id=eq.${userId}`
     }, async ({ new: inserted }: any) => {
