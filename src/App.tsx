@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type TouchEvent } from "react";
 import {
   MessageCircle, Users, UserPlus, UserMinus, Crown, Search, Settings, LogOut, Plus, Send, Paperclip, Clock,
   Image as ImageIcon, Video, MoreHorizontal, X, Check, ArrowLeft, Trash2, User,
@@ -219,7 +219,7 @@ export default function App() {
     if (messageHoldTimerRef.current !== null) window.clearTimeout(messageHoldTimerRef.current);
     messageHoldTimerRef.current = null;
   };
-  const startMessageTouch = (event: React.TouchEvent, message: Message) => {
+  const startMessageTouch = (event: TouchEvent, message: Message) => {
     if (event.touches.length !== 1 || message.deleted_for_everyone) return;
     clearMessageHold();
     const touch = event.touches[0];
