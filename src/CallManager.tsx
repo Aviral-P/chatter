@@ -131,6 +131,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     setRemoteStream(null);
     setCall(null);
     setIncoming(false);
+    incomingRef.current = false;
     setMuted(false);
     setCameraOff(false);
     setSpeakerMuted(false);
@@ -277,6 +278,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         callRef.current = row;
         setCall(row);
         setIncoming(true);
+        incomingRef.current = true;
         setStatus("Incoming call…");
         const { data } = await client.from("profiles").select("display_name,username").eq("id", row.caller_id).maybeSingle();
         setDisplayName(data?.display_name || data?.username || "Your friend");
@@ -293,12 +295,6 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     }).subscribe();
     return () => { void client.removeChannel(inbox); };
   }, [userId, subscribeToCall, sendSignal, disposeMedia]);
-
-  useEffect(() => {
-    if (!call || incoming || status !== "Connected") return;
-    const element = speakerElementRef.current;
-    if (element) element.muted = speakerMuted;
-  }, [speakerMuted, call, incoming, status]);
 
   useEffect(() => () => {
     clearTimers();
@@ -364,6 +360,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       if (updateError) throw updateError;
       if (ringTimerRef.current !== null) window.clearTimeout(ringTimerRef.current);
       setIncoming(false);
+      incomingRef.current = false;
       setStatus("Connecting…");
       createPeer(media);
       await sendSignal("call-accepted", {});
@@ -407,9 +404,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     setCameraOff(next);
   }
   function toggleSpeaker() {
-    const next = !speakerMuted;
-    if (speakerElementRef.current) speakerElementRef.current.muted = next;
-    setSpeakerMuted(next);
+    setSpeakerMuted(value => !value);
   }
 
   const controls = enabled && slot ? createPortal(<div className="oye-call-buttons">
