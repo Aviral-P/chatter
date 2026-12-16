@@ -220,9 +220,9 @@ export default function App() {
     messageHoldTimerRef.current = null;
   };
   const startMessagePointer = (event: PointerEvent<HTMLDivElement>, message: Message) => {
-    if (event.pointerType !== "touch" || message.deleted_for_everyone) return;
-    if (event.button !== 0) return;
+    if (event.pointerType !== "touch" || message.deleted_for_everyone || event.button !== 0) return;
     clearMessageHold();
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture may be unavailable */ }
     messagePointerStartRef.current = { x: event.clientX, y: event.clientY, message, pointerId: event.pointerId };
     messageHoldTriggeredRef.current = false;
     messageHoldTimerRef.current = window.setTimeout(() => {
@@ -234,9 +234,7 @@ export default function App() {
   const moveMessagePointer = (event: PointerEvent<HTMLDivElement>) => {
     const start = messagePointerStartRef.current;
     if (!start || start.pointerId !== event.pointerId) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearMessageHold();
+    if (Math.abs(event.clientX - start.x) > 10 || Math.abs(event.clientY - start.y) > 10) clearMessageHold();
   };
   const endMessagePointer = (event: PointerEvent<HTMLDivElement>) => {
     clearMessageHold();
@@ -245,8 +243,8 @@ export default function App() {
     if (!start || start.pointerId !== event.pointerId || messageHoldTriggeredRef.current) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    const towardEdge = start.message.sender_id === userId ? dx > 42 : dx < -42;
-    if (towardEdge && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    const towardEdge = start.message.sender_id === userId ? dx > 38 : dx < -38;
+    if (towardEdge && Math.abs(dx) > Math.abs(dy) * 1.2) {
       setReplyTo(start.message);
       setReactionPickerFor(null);
       setMenuMessage(null);
@@ -1206,7 +1204,7 @@ export default function App() {
               const mine = m.sender_id === userId;
               const readMembers = memberReadAt.filter(member => member.user_id !== userId && member.last_read_at && new Date(member.last_read_at).getTime() >= new Date(m.created_at).getTime());
               const receipt = active.type === "group" ? (readMembers.length ? `Seen by ${readMembers.length}` : "Sent") : (readMembers.length ? "Seen" : "Sent");
-              return <div className={`message-line ${mine ? "mine" : ""} ${messageSearchResults.some(result => result.id === m.id) ? "message-search-match" : ""} ${messageSearchResults[messageSearchIndex]?.id === m.id && messageSearchOpen ? "message-search-current" : ""}`} id={`message-${m.id}`} key={m.id}>
+              return <div className={`message-line ${mine ? "mine" : ""} ${reactionPickerFor === m.id || menuMessage === m.id ? "has-open-actions" : ""} ${messageSearchResults.some(result => result.id === m.id) ? "message-search-match" : ""} ${messageSearchResults[messageSearchIndex]?.id === m.id && messageSearchOpen ? "message-search-current" : ""}`} id={`message-${m.id}`} key={m.id}>
                 {!mine && <Avatar profile={m.sender} size="sm" />}
                 <div className="message-content">
                   <div className="message-meta"><span>{mine ? "You" : m.sender?.display_name || "Friend"}</span><time>{time(m.created_at)}{m.edited_at && <span className="message-edited"> · Edited</span>}{mine && <span className="message-receipt"> · {receipt}</span>}</time></div>
