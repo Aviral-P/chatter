@@ -54,29 +54,111 @@ function CallOverlay({
   }, [localStream]);
 
   const duration = `${Math.floor(elapsed / 60).toString().padStart(2, "0")}:${(elapsed % 60).toString().padStart(2, "0")}`;
-  return <div className={`oye-call-overlay ${call.kind === "video" ? "oye-call-video" : ""}`} role="dialog" aria-modal="true" aria-label={incoming ? "Incoming call" : "Call"}>
-    {call.kind === "video" && <div className="oye-call-stage">
-      <video ref={remoteVideo} autoPlay muted={speakerMuted} playsInline className="oye-call-remote" />
-      <video ref={localVideo} autoPlay muted playsInline className="oye-call-local" />
-      <span className="oye-call-peer-label">{peerName}</span>
-    </div>}
-    {call.kind === "audio" && <audio ref={remoteAudio} autoPlay muted={speakerMuted} />}
-    <section className="oye-call-card">
-      {call.kind === "audio" && <div className="oye-call-avatar">{peerName.trim().slice(0, 1).toUpperCase() || "?"}</div>}
-      <span className="oye-call-kicker">{incoming ? "INCOMING CALL" : call.kind === "video" ? "VIDEO CALL" : "VOICE CALL"}</span>
-      <h2>{peerName}</h2>
-      <p>{error || (incoming ? "Wants to talk to you…" : status === "Connected" ? duration : status)}</p>
-      {incoming ? <div className="oye-call-controls">
-        <button type="button" className="oye-call-control is-decline" onClick={onDecline} aria-label="Decline call"><PhoneOff /></button>
-        <button type="button" className="oye-call-control is-accept" onClick={onAccept} aria-label="Accept call">{call.kind === "video" ? <Video /> : <Phone />}</button>
-      </div> : <div className="oye-call-controls">
-        <button type="button" className={`oye-call-control ${muted ? "is-muted" : ""}`} onClick={onMute} aria-label={muted ? "Unmute microphone" : "Mute microphone"}>{muted ? <MicOff /> : <Mic />}</button>
-        {call.kind === "video" && <button type="button" className={`oye-call-control ${cameraOff ? "is-muted" : ""}`} onClick={onCamera} aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}>{cameraOff ? <CameraOff /> : <Camera />}</button>}
-        <button type="button" className={`oye-call-control ${speakerMuted ? "is-muted" : ""}`} onClick={onSpeaker} aria-label={speakerMuted ? "Unmute call audio" : "Mute call audio"}>{speakerMuted ? <VolumeX /> : <Volume2 />}</button>
-        <button type="button" className="oye-call-control is-decline" onClick={onHangup} aria-label="End call"><PhoneOff /></button>
-      </div>}
-    </section>
-  </div>;
+
+  return (
+    <div
+      className={`oye-call-overlay ${call.kind === "video" ? "oye-call-video" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={incoming ? "Incoming call" : "Call"}
+    >
+      {call.kind === "video" ? (
+        <div className="oye-call-stage">
+          <video
+            ref={remoteVideo}
+            autoPlay
+            muted={speakerMuted}
+            playsInline
+            className="oye-call-remote"
+          />
+          <video
+            ref={localVideo}
+            autoPlay
+            muted
+            playsInline
+            className="oye-call-local"
+          />
+          <span className="oye-call-peer-label">{peerName}</span>
+        </div>
+      ) : (
+        <audio ref={remoteAudio} autoPlay muted={speakerMuted} />
+      )}
+
+      <section className="oye-call-card">
+        {call.kind === "audio" && (
+          <div className="oye-call-avatar">
+            {peerName.trim().slice(0, 1).toUpperCase() || "?"}
+          </div>
+        )}
+        <span className="oye-call-kicker">
+          {incoming ? "INCOMING CALL" : call.kind === "video" ? "VIDEO CALL" : "VOICE CALL"}
+        </span>
+        <h2>{peerName}</h2>
+        <p>
+          {error || (incoming ? "Wants to talk to you…" : status === "Connected" ? duration : status)}
+        </p>
+
+        {incoming ? (
+          <div className="oye-call-controls">
+            <button
+              type="button"
+              className="oye-call-control is-decline"
+              onClick={onDecline}
+              aria-label="Decline call"
+            >
+              <PhoneOff />
+            </button>
+            <button
+              type="button"
+              className="oye-call-control is-accept"
+              onClick={onAccept}
+              aria-label="Accept call"
+            >
+              {call.kind === "video" ? <Video /> : <Phone />}
+            </button>
+          </div>
+        ) : (
+          <div className="oye-call-controls">
+            <button
+              type="button"
+              className={`oye-call-control ${muted ? "is-muted" : ""}`}
+              onClick={onMute}
+              aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+            >
+              {muted ? <MicOff /> : <Mic />}
+            </button>
+            {call.kind === "video" && (
+              <button
+                type="button"
+                className={`oye-call-control ${cameraOff ? "is-muted" : ""}`}
+                onClick={onCamera}
+                aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}
+              >
+                {cameraOff ? <CameraOff /> : <Camera />}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`oye-call-control ${speakerMuted ? "is-muted" : ""}`}
+              onClick={onSpeaker}
+              aria-label={speakerMuted ? "Unmute call audio" : "Mute call audio"}
+            >
+              {speakerMuted ? <VolumeX /> : <Volume2 />}
+            </button>
+            <button
+              type="button"
+              className="oye-call-control is-decline"
+              onClick={onHangup}
+              aria-label="End call"
+            >
+              <PhoneOff />
+            </button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
 }
 
 export default function CallManager({ userId, conversationId, peerId, peerName, enabled }: Props) {
