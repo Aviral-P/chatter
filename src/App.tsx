@@ -231,7 +231,7 @@ export default function App() {
       setReactionPickerFor(message.id);
     }, 480);
   };
-  const moveMessageTouch = (event: React.TouchEvent) => {
+  const moveMessageTouch = (event: TouchEvent) => {
     const start = messageTouchStartRef.current;
     if (!start || !event.touches.length) return;
     const touch = event.touches[0];
@@ -239,7 +239,7 @@ export default function App() {
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) > 12 || Math.abs(dy) > 12) clearMessageHold();
   };
-  const endMessageTouch = (event: React.TouchEvent) => {
+  const endMessageTouch = (event: TouchEvent) => {
     clearMessageHold();
     const start = messageTouchStartRef.current;
     messageTouchStartRef.current = null;
@@ -247,8 +247,8 @@ export default function App() {
     const touch = event.changedTouches[0];
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
-    const towardWall = start.message.sender_id === userId ? dx > 58 : dx < -58;
-    if (towardWall && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    const towardWall = start.message.sender_id === userId ? dx > 44 : dx < -44;
+    if (towardWall && Math.abs(dx) > Math.abs(dy) * 1.15) {
       setReplyTo(start.message);
       setReactionPickerFor(null);
       setMenuMessage(null);
