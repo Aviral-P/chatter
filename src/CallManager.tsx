@@ -56,11 +56,11 @@ function CallOverlay({
   const duration = `${Math.floor(elapsed / 60).toString().padStart(2, "0")}:${(elapsed % 60).toString().padStart(2, "0")}`;
   return <div className={`oye-call-overlay ${call.kind === "video" ? "oye-call-video" : ""}`} role="dialog" aria-modal="true" aria-label={incoming ? "Incoming call" : "Call"}>
     {call.kind === "video" && <div className="oye-call-stage">
-      <video ref={remoteVideo} autoPlay playsInline className="oye-call-remote" />
+      <video ref={remoteVideo} autoPlay muted={speakerMuted} playsInline className="oye-call-remote" />
       <video ref={localVideo} autoPlay muted playsInline className="oye-call-local" />
       <span className="oye-call-peer-label">{peerName}</span>
     </div>}
-    {call.kind === "audio" && <audio ref={remoteAudio} autoPlay muted={speakerMuted} />
+    {call.kind === "audio" && <audio ref={remoteAudio} autoPlay muted={speakerMuted} />}
     <section className="oye-call-card">
       {call.kind === "audio" && <div className="oye-call-avatar">{peerName.trim().slice(0, 1).toUpperCase() || "?"}</div>}
       <span className="oye-call-kicker">{incoming ? "INCOMING CALL" : call.kind === "video" ? "VIDEO CALL" : "VOICE CALL"}</span>
