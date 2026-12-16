@@ -70,3 +70,12 @@ create policy "call participants send private signaling" on realtime.messages
         and (c.caller_id=auth.uid() or c.callee_id=auth.uid())
     )
   );
+
+-- A user may join only their own call-inbox topic (used for Postgres INSERT notifications).
+drop policy if exists "users can subscribe to their own call inbox" on realtime.messages;
+create policy "users can subscribe to their own call inbox" on realtime.messages
+  for select to authenticated
+  using (
+    extension='broadcast'
+    and realtime.topic() = 'oye-sun-call-inbox-' || auth.uid()::text
+  );
