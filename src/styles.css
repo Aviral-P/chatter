@@ -1108,3 +1108,17 @@ body{overflow:hidden}
   }
   .message-actions>.message-menu{right:0!important;left:auto!important}
 }
+
+
+.mobile-group-action{display:none}
+@media(max-width:650px){
+  .topbar-tag{display:none!important}
+  .topbar-actions .mobile-group-action{
+    display:inline-flex!important;
+    align-items:center;justify-content:center;
+    width:36px;height:36px;min-width:36px;padding:0;
+    border-radius:10px;background:var(--surface);
+  }
+  .topbar-actions .mobile-group-action svg{width:18px;height:18px}
+  .topbar-actions .desktop{display:none!important}
+}
