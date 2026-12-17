@@ -39,3 +39,80 @@ test("test accounts can authenticate when CI credentials are configured", async 
     await context.close();
   }
 });
+
+test("two accounts can become friends, exchange a message, and establish a call", async ({ browser }) => {
+  test.skip(!process.env.TEST_USER_A_EMAIL || !process.env.TEST_USER_A_PASSWORD ||
+            !process.env.TEST_USER_B_EMAIL || !process.env.TEST_USER_B_PASSWORD,
+            "Two test accounts are required.");
+
+  const contextA = await browser.newContext({ permissions: ["microphone", "camera"] });
+  const contextB = await browser.newContext({ permissions: ["microphone", "camera"] });
+  const pageA = await contextA.newPage();
+  const pageB = await contextB.newPage();
+
+  const signIn = async (page: import("@playwright/test").Page, suffix: "A" | "B") => {
+    await page.goto("/");
+    await page.getByLabel("Email").fill(process.env[`TEST_USER_${suffix}_EMAIL`]!);
+    await page.locator('input[name="password"]').fill(process.env[`TEST_USER_${suffix}_PASSWORD`]!);
+    await page.getByRole("button", { name: "Andar aao" }).click();
+    await expect(page.getByRole("button", { name: "Gappe" })).toBeVisible({ timeout: 20000 });
+  };
+
+  try {
+    await signIn(pageA, "A");
+    await signIn(pageB, "B");
+
+    // Account A sends a friend request to account B.
+    await pageA.getByRole("button", { name: "Apne log dhoondo" }).click();
+    await pageA.getByPlaceholder("Search username or email…").fill(process.env.TEST_USER_B_EMAIL!);
+    await pageA.getByRole("button", { name: "Search" }).click();
+    const result = pageA.locator(".modal-results .friend-row").filter({ hasText: process.env.TEST_USER_B_EMAIL! });
+    await expect(result).toBeVisible();
+    await result.getByRole("button", { name: "Jodo" }).click();
+    await expect(pageA.getByText(/Request sent|already friends|request already exists/i)).toBeVisible();
+
+    // Account B accepts the request. If already friends from a previous run, continue.
+    await pageB.getByRole("button", { name: "Requests" }).click();
+    const request = pageB.locator(".request-row");
+    if (await request.count()) {
+      await request.first().getByRole("button", { name: "Accept" }).click();
+      await expect(pageB.getByText("Friend request accepted.")).toBeVisible();
+    }
+    await pageB.getByRole("button", { name: "Apne log" }).click();
+    await expect(pageB.locator(".friend-row")).toContainText(/./);
+
+    // A opens a direct conversation and sends a unique message.
+    await pageA.getByRole("button", { name: "Apne log" }).click();
+    const friendRowA = pageA.locator(".friend-row").filter({ hasText: process.env.TEST_USER_B_EMAIL! });
+    if (!(await friendRowA.count())) {
+      await pageA.getByRole("button", { name: "Gappe" }).click();
+    } else {
+      await friendRowA.getByRole("button", { name: "Message" }).click();
+    }
+    const uniqueMessage = `E2E message ${Date.now()}`;
+    await pageA.getByLabel("Write a message").fill(uniqueMessage);
+    await pageA.locator(".send-button").click();
+    await expect(pageA.getByText(uniqueMessage)).toBeVisible();
+
+    // Account B refreshes its conversation list and verifies delivery.
+    await pageB.reload();
+    await expect(pageB.getByRole("button", { name: "Gappe" })).toBeVisible({ timeout: 20000 });
+    const conversation = pageB.locator(".conversation-row").filter({ hasText: uniqueMessage });
+    await expect(conversation).toBeVisible({ timeout: 20000 });
+    await conversation.click();
+    await expect(pageB.getByText(uniqueMessage)).toBeVisible();
+
+    // Verify the audio-call invitation and accept/hang-up lifecycle.
+    await pageA.getByRole("button", { name: "Start audio call" }).click();
+    await expect(pageA.getByRole("dialog", { name: "Call" })).toBeVisible({ timeout: 15000 });
+    await expect(pageB.getByRole("dialog", { name: "Incoming call" })).toBeVisible({ timeout: 15000 });
+    await pageB.getByRole("button", { name: "Accept call" }).click();
+    await expect(pageA.getByText("00:")).toBeVisible({ timeout: 20000 });
+    await pageA.getByRole("button", { name: "End call" }).click();
+    await expect(pageA.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
+    await expect(pageB.getByRole("dialog", { name: "Incoming call" })).toHaveCount(0, { timeout: 10000 });
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
