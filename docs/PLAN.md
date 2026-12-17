@@ -56,8 +56,6 @@
 - Add a minimal local test setup and safe development seed data.
 - Output: passing baseline test suite and CI gate.
 
-**Exit criteria:** ARC-7, SEC-1–SEC-6 review, Supabase table/bucket/function/Realtime audit, secret-history review, backup-and-restore rehearsal, DB migration workflow and DEV-2 are materially improved; production schema is reconciled; no critical authorization bypass remains in isolated tests.
-
 
 ### 1.6 Security requirements SEC-2 through SEC-6
 - **SEC-2 — input and output validation:** inventory every client-to-database/RPC/Storage boundary; validate shape, length, type, ownership and allowed transitions server-side. Treat client validation as UX only. Add negative tests for malformed and cross-tenant input.
@@ -83,6 +81,9 @@
 - If the current free plan does not provide automated backups/PITR, use a documented free manual export/pg_dump plus Storage export process. If reliable Storage export or restore cannot be achieved for free, disclose that blocker and stop before migration; do not imply a database-only dump protects uploaded media.
 - No tests, migrations, destructive SQL, policy experiments or seed data against production. Production is read-only during Phase 1.1; all tests run against local/disposable staging with synthetic data only.
 - Migration approval requires a successful restore rehearsal first. A backup file existing without a tested restore is not a pass.
+
+**Exit criteria:** ARC-7, SEC-1–SEC-6 review, Supabase table/bucket/function/Realtime audit, secret-history review, backup-and-restore rehearsal, DB migration workflow and DEV-2 are materially improved; production schema is reconciled; no critical authorization bypass remains in isolated tests.
+
 
 ## Phase 2 — Reliable 1:1 chat
 
