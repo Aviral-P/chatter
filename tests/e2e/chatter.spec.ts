@@ -112,6 +112,23 @@ test("two accounts can become friends, exchange a message, and establish a call"
     await pageA.getByRole("button", { name: "End call" }).click();
     await expect(pageA.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
     await expect(pageB.getByRole("dialog", { name: "Incoming call" })).toHaveCount(0, { timeout: 10000 });
+
+    // Repeat the full lifecycle with camera tracks enabled.
+    await pageA.getByRole("button", { name: "Start video call" }).click();
+    await expect(pageA.getByRole("dialog", { name: "Call" })).toBeVisible({ timeout: 15000 });
+    await expect(pageA.locator("video.oye-call-local")).toBeVisible();
+    await expect(pageB.getByRole("dialog", { name: "Incoming call" })).toBeVisible({ timeout: 15000 });
+    await pageB.getByRole("button", { name: "Accept call" }).click();
+    await expect(pageB.getByRole("dialog", { name: "Call" })).toBeVisible({ timeout: 15000 });
+    await expect(pageB.locator("video.oye-call-local")).toBeVisible();
+    await expect(pageA.locator("video.oye-call-remote")).toBeVisible();
+    await expect(pageB.locator("video.oye-call-remote")).toBeVisible();
+    await expect.poll(async () => pageA.locator("video.oye-call-remote").evaluate(
+      (video: HTMLVideoElement) => Boolean(video.srcObject && (video.srcObject as MediaStream).getVideoTracks().length)
+    ), { timeout: 20000 }).toBe(true);
+    await pageA.getByRole("button", { name: "End call" }).click();
+    await expect(pageA.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
+    await expect(pageB.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
   } finally {
     await contextA.close();
     await contextB.close();
