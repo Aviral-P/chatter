@@ -182,7 +182,7 @@ as $$
    )
   where cm.user_id = (select auth.uid())
   group by cm.conversation_id;
-$;
+$$;
 
 alter table public.profiles enable row level security;
 alter table public.friendships enable row level security;
