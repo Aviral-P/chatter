@@ -112,14 +112,14 @@ returns boolean language sql stable security definer set search_path=public
 as $$ select exists(
   select 1 from public.friendships where status='accepted'
   and ((requester_id=auth.uid() and addressee_id=other) or (requester_id=other and addressee_id=auth.uid()))
-) $;
+) $$;
 
 create or replace function public.are_friends(a uuid,b uuid)
 returns boolean language sql stable security definer set search_path=public
 as $$ select exists(
  select 1 from public.friendships f where f.status='accepted'
  and ((f.requester_id=a and f.addressee_id=b) or (f.requester_id=b and f.addressee_id=a))
-) $;
+) $$;
 
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path=public
