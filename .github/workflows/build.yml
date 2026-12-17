@@ -1,4 +1,7 @@
 name: Build and database checks
+concurrency:
+  group: chatter-ci-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches:
