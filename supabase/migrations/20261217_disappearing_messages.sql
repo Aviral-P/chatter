@@ -288,7 +288,6 @@ for each row execute function public.apply_shorter_retention_immediately();
 -- unavailable as direct RPCs.
 revoke all on function public.mark_conversation_left(uuid) from public, anon;
 revoke all on function public.mark_message_viewed(uuid) from public, anon;
-revoke all on function public.set_disappearing_mode(uuid, text) from public, anon;
 revoke all on function public.message_expiry_ready(uuid) from public, anon, authenticated;
 revoke all on function public.remove_disappearing_recipients_for_departed_member() from public, anon, authenticated;
 revoke all on function public.snapshot_disappearing_recipients() from public, anon, authenticated;
