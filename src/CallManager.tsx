@@ -425,6 +425,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
 
   useEffect(() => () => {
     clearTimers();
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
     if (channelRef.current) void requireSupabase().removeChannel(channelRef.current);
     pcRef.current?.close();
     localRef.current?.getTracks().forEach(track => track.stop());
