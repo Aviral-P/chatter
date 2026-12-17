@@ -11,7 +11,9 @@
 - Work in the listed phase order. Do not jump to voice/video calls, AI features, payments or feed features before the foundation is accepted.
 - One requirement group per task/PR-sized change. Keep existing React + TypeScript + Vite + Supabase stack unless a documented ADR demonstrates it blocks a requirement.
 - Before every schema change, inspect the live schema and deployed RPCs/policies. Never run destructive SQL or a broad bootstrap script against production.
-- No new dependency, paid service, destructive migration or protocol/library licence commitment without explicit approval.
+- ₹0 additional spend is a hard constraint: prefer free/open-source and self-hostable options. Verify free-tier quotas and limitations; no paid service, upgrade, usage-based API, hosting, TURN relay, monitoring tool or protocol/library licence commitment without explicit approval. If a requirement cannot be delivered safely for free, document the blocker and best free alternative before proceeding.
+- Never run tests, seeds, migrations or destructive SQL against production. Use local Supabase or a separate disposable staging project with synthetic data only.
+- A production backup and a successful restore rehearsal are mandatory before the first production migration. A database-only backup is not sufficient if Storage objects are in scope.
 - A requirement becomes DONE only after end-to-end implementation and a passing test actually run.
 - After each task, report changes, exact verification, remaining gaps and any migration/deployment action.
 - Keep secrets, message bodies, tokens and cryptographic material out of logs.
@@ -26,6 +28,7 @@
 - Specifically reconcile the RPCs referenced by `src/App.tsx` (group management, disappearing messages, read/view receipts) that are absent from the tracked bootstrap SQL.
 - Record Vercel projects/environments and Supabase Auth/Storage/Realtime settings without exposing secrets.
 - Output: schema/deployment reconciliation notes and a safe migration baseline.
+- Determine whether calling is live on any Vercel Production or Preview deployment. If exposed, disable/rollback it until its security gate passes.
 
 ### 1.2 Architecture and ADRs
 - Create `docs/ARCHITECTURE.md`: modular monolith boundaries (auth, users, messaging, media, stories, notifications, moderation), current Supabase-managed topology, trust boundaries and data flows.
@@ -53,11 +56,42 @@
 - Add a minimal local test setup and safe development seed data.
 - Output: passing baseline test suite and CI gate.
 
-**Exit criteria:** ARC-7, core SEC-1 coverage, DB migration workflow and DEV-2 are materially improved; production schema is reconciled; no critical authorization bypass remains in tested paths.
+**Exit criteria:** ARC-7, SEC-1–SEC-6 review, Supabase table/bucket/function/Realtime audit, secret-history review, backup-and-restore rehearsal, DB migration workflow and DEV-2 are materially improved; production schema is reconciled; no critical authorization bypass remains in isolated tests.
+
+
+### 1.6 Security requirements SEC-2 through SEC-6
+- **SEC-2 — input and output validation:** inventory every client-to-database/RPC/Storage boundary; validate shape, length, type, ownership and allowed transitions server-side. Treat client validation as UX only. Add negative tests for malformed and cross-tenant input.
+- **SEC-3 — transport and browser security:** verify HTTPS on all deployments; add and test an appropriate Content-Security-Policy, HSTS, frame/content-type/referrer/permissions headers, and explicit CORS/redirect allowlists. Avoid unsafe inline script exceptions where possible.
+- **SEC-4 — secret handling:** scan the full reachable Git history and current files for Supabase service_role, database passwords, JWT signing secrets and provider credentials. Confirm only the publishable/anon key is shipped to the browser. If a privileged key was ever committed, rotate it; deleting the file alone is insufficient.
+- **SEC-5 — abuse controls:** add server-side rate limits and quotas for sign-in/recovery, profile search, friend requests, message sends, uploads, status creation, group invites and call setup. Prefer free PostgreSQL-based counters/limits or existing free-tier controls before introducing paid infrastructure.
+- **SEC-6 — logging:** define structured, redacted logs. Never log message content, access/refresh tokens, signed media URLs, private keys or sensitive profile data. Add tests/checks for redaction and safe error responses.
+
+### 1.7 Supabase security review (mandatory gate)
+- Enumerate every public table, view, function, trigger, publication and Storage bucket in the live project; compare it with tracked SQL and record drift.
+- Verify RLS is enabled on every exposed table. For each table, inspect every policy by role and operation (SELECT/INSERT/UPDATE/DELETE), including USING and WITH CHECK. A table being RLS-enabled is not sufficient if its policies are overly broad.
+- Enumerate every Storage bucket, including buckets not represented in the repo. Confirm private-by-default for chat/status/call data, object-path ownership checks on writes, membership checks on reads, and no unintended public bucket or broad storage.objects policy.
+- Review every SECURITY DEFINER function: set a fixed safe search_path (prefer SET search_path = '' and schema-qualify referenced objects); explicitly check auth.uid() is non-null and matches the acting user; validate all supplied IDs/roles/ownership; grant EXECUTE only to required roles; prevent caller-controlled object shadowing. Record function owner and whether elevated privileges are necessary.
+- Verify all Realtime topics carrying user or call data are private, with matching realtime.messages authorization policies for subscription and send. Do not treat a client-generated topic name as authorization. Check participant/tenant identity inside policies. Public channels are allowed only for explicitly non-sensitive events with a documented rationale.
+- Search current files and full Git history for service_role keys and other secrets. Confirm no service_role key is referenced by Vite/client code, exposed in VITE_*, committed, or included in deployment build output. If exposure is found or suspected, stop, rotate/revoke the key, review logs, and assess incident scope before continuing.
+- Produce a table-by-table, bucket-by-bucket and function-by-function review with test evidence. No production tests: use a local isolated Supabase stack or a separate disposable staging project with synthetic accounts and data.
+
+### 1.8 Production backup and restore gate — before the first migration
+- Before any migration, schema mutation, policy change or data backfill, take a verified production backup using the available free/export mechanism for the current Supabase plan (database dump plus separate Storage object inventory/data backup where applicable).
+- Store backup artifacts outside the production project with restricted access; never commit them or place secrets in the repository.
+- Restore the backup into a separate local or disposable staging Supabase environment. Verify schema, row counts/checksums for critical tables, object counts/representative media retrieval, functions, triggers, policies and Realtime publication configuration.
+- Record backup timestamp, method, restore target, verification evidence, known omissions, and achievable RPO/RTO.
+- If the current free plan does not provide automated backups/PITR, use a documented free manual export/pg_dump plus Storage export process. If reliable Storage export or restore cannot be achieved for free, disclose that blocker and stop before migration; do not imply a database-only dump protects uploaded media.
+- No tests, migrations, destructive SQL, policy experiments or seed data against production. Production is read-only during Phase 1.1; all tests run against local/disposable staging with synthetic data only.
+- Migration approval requires a successful restore rehearsal first. A backup file existing without a tested restore is not a pass.
 
 ## Phase 2 — Reliable 1:1 chat
 
+**Mandatory prerequisite:** before Phase 2 implementation begins, complete and review `docs/ADR-001-message-device-schema-for-e2ee.md`. Phase 2's message identity, sequence and delivery schema must be compatible with the approved device/envelope model. Do not implement a message schema that assumes plaintext-only message bodies or one account equals one device.
+
 ### 2.1 Message identity and ordering
+- Follow the approved schema compatibility constraints in ADR-001. Keep message transport metadata separate from encrypted payload bytes/envelopes; do not store plaintext-dependent search/index assumptions in core message identity.
+- Make sender identity device-aware while retaining stable account/conversation membership references.
+
 - Add client-generated `client_message_id` and unique sender-device/idempotency constraint.
 - Add a concurrency-safe per-conversation sequence allocator and `seq` index.
 - Make server sequence the authoritative order; retain UTC timestamps for display/audit only.
@@ -82,6 +116,8 @@
 **Exit criteria:** two real accounts can message online/offline, retry without duplicates, reconnect without gaps, and see correct monotonic receipts on multiple devices.
 
 ## Phase 3 — E2EE and multi-device
+
+The schema direction is constrained by ADR-001, which must be accepted before Phase 2. Phase 3 chooses and implements a reviewed protocol; the ADR does not itself claim E2EE.
 
 ### 3.1 Threat model and protocol decision
 - Write `docs/THREAT_MODEL.md`.
@@ -159,6 +195,10 @@
 - Revisit partitioning/archive only after real measurements.
 
 **Exit criteria:** operational evidence supports the stated capacity and recovery goals.
+
+## Calling status and release gate
+
+Calling code is present on `feature/audio-video-calling`; it is absent from the inspected `main` tree. The repository alone cannot prove which Vercel deployment is currently serving which branch, so calling's production availability is **unverified**, not confirmed live and not confirmed globally disabled. Phase 1.1 must inspect Vercel Production and Preview deployments. If any public deployment currently exposes calling, disable the call entry points/global call manager or roll that deployment back until participant-only authorization, private Realtime channels, call lifecycle/expiry, abuse controls and two-account tests pass. Do not expose it based only on UI hiding.
 
 ## Deferred work
 
