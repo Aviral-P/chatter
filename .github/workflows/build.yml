@@ -109,7 +109,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       VITE_SUPABASE_URL: https://mvsjcplzwhngoltrrrgq.supabase.co
-      VITE_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
+      VITE_SUPABASE_ANON_KEY: sb_publishable_R0BRI-8dHg8KUJ_ooXbzpw_zMfGI1Ej
       CI: "true"
       TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
       TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}
