@@ -43,6 +43,12 @@ Do not run this alone in production as a quick fix. It can break view-once/messa
 - All three buckets currently report no bucket-level `file_size_limit` and no `allowed_mime_types` restriction. App-level validation alone is insufficient; add provider-enforced bucket limits and MIME restrictions only after reviewing current clients and a safe rollout.
 - The tracked call SQL enables RLS on `public.calls`, scopes call rows to participants, and adds participant checks on `realtime.messages` for call topics. This inventory does not prove the deployed clients always join with private-channel configuration or that every Realtime authorization path is correct.
 
+## Schema drift discovered
+
+The tracked `supabase/schema.sql` does not define `message_view_recipients`, `message_views`, `conversation_disappearing_settings`, or the disappearing-message RPC/trigger functions found in the live database. The application calls `mark_message_viewed`, `mark_conversation_left`, and `set_disappearing_mode`, but these definitions are not reproducible from the current checked-in bootstrap schema.
+
+This means a fresh Supabase project created only from the current `supabase/schema.sql` will not reproduce the live disappearing-message feature. Before calling the schema/migration foundation complete, capture the complete live definitions as ordered, versioned migrations, reconcile the bootstrap path, and test a clean database build plus upgrade path in isolated staging. Do not copy live user data or secrets into migrations.
+
 ## Required next steps — in order
 
 1. **Resolve the RLS exposure.** Inspect every reference to `message_view_recipients` in the app, SQL and call/view-once flows. Specify minimum required operations and row ownership/recipient predicates. Create a versioned migration and negative/positive tests in local/disposable staging. No production change until the policies pass.
