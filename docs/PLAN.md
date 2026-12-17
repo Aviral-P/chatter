@@ -18,6 +18,124 @@
 - After each task, report changes, exact verification, remaining gaps and any migration/deployment action.
 - Keep secrets, message bodies, tokens and cryptographic material out of logs.
 
+
+## ₹0 operating envelope and official service limits
+
+**Checked:** 2026-12-17. Limits below are the values published on the linked official pages on this date; providers can change them. The budget is ₹0 total incremental spend. No paid upgrade, usage-based overage, auto-top-up, custom domain purchase, or paid add-on may be enabled for Chatter. Free-tier restriction, pausing and lack of SLA must be treated as real availability risks.
+
+### Service-by-service free-tier and billing register
+
+| Service / purpose | Free allowance / limit checked 2026-12-17 | What happens at/after limit | Can it bill automatically? | Plan decision / official source |
+|---|---|---|---|---|
+| Supabase Postgres | 500 MB per project; shared compute; 50,000 MAU on Free | Free-plan excess can trigger Fair Use restrictions, including read-only database or API restrictions. | **No Free-plan overage billing.** A paid upgrade is a separate action. | Internal warning at 400 MB; stop nonessential writes at 450 MB. [Pricing](https://supabase.com/pricing) · [Billing FAQ](https://supabase.com/docs/guides/platform/billing-faq) |
+| Supabase Storage | 1 GB stored; maximum file upload size 50 MB on Free | Free quota excess can trigger a notice/grace period and restrict uploads/downloads (HTTP 402) until usage falls or quota resets. | **No Free-plan overage billing.** | App target 800 MB; global upload stop at 900 MB. [Pricing](https://supabase.com/pricing) · [Storage usage](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size) |
+| Supabase egress (DB, Auth, Storage, Functions) | 5 GB uncached + 5 GB cached per organization/month, shared across projects/services | Warning/grace period, then API restrictions (HTTP 402) may apply until reset or usage is reduced. | **No Free-plan egress overage billing.** | Alert at 3 GB estimated total; restrict nonessential media at 4 GB. [Egress guide](https://supabase.com/docs/guides/platform/manage-your-usage/egress) · [Over-quota behaviour](https://supabase.com/kb/faqs/platform/exceed-egress-quota) |
+| Supabase Realtime | 200 concurrent connections; 100 messages/sec; 100 channel joins/sec; 2 million messages/month on Free | Connection/channel/rate-limit errors or refused subscriptions. | **No Free-plan Realtime overage billing.** | Bound channels and sessions; exponential reconnect backoff; degrade gracefully at capacity. [Realtime limits](https://supabase.com/docs/guides/realtime/limits) · [Realtime pricing](https://supabase.com/docs/guides/realtime/pricing) |
+| Supabase Auth built-in email | 2 emails/hour/project; only pre-authorized team addresses; best-effort, no SLA | Non-team recipients fail; rate limit returns 429. Not suitable for public signup/reset. | **No automatic email overage billing.** | Use custom SMTP below; built-in sender is development-only. [Custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) · [Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits) |
+| Supabase Free project / backup | Projects can pause after 7 days of low activity; no automatic backups/PITR; two active Free projects per organization | Project must be restored/unpaused; no provider-managed point-in-time recovery. | **No automatic charge to unpause.** Paid backup features are excluded. | Manual database + Storage backup and restore rehearsal required. This is not an uptime SLA. [Pausing](https://supabase.com/docs/guides/platform/free-project-pausing) · [Backups](https://supabase.com/docs/guides/platform/backups) · [Pricing](https://supabase.com/pricing) |
+| Vercel Hobby hosting | Free personal-use tier. Published included usage includes 1M Function Invocations, 100 GB-Hours Function Duration and 4 CPU-hours; build/deployment limits also apply. | Most exceeded Hobby usage is unavailable until the relevant quota window resets; builds/deployments can be blocked. | No usage-based overage by default; paid upgrade is an explicit plan change. | Suitable only for personal/non-commercial project use. Commercial/monetized Chatter on Hobby is **BLOCKED (cost/terms)**. [Hobby plan](https://vercel.com/docs/plans/hobby) · [Limits](https://vercel.com/docs/limits) |
+| GitHub repository / Actions | Public repositories' standard GitHub-hosted runner usage is free; private repositories have included minutes and storage quotas (GitHub Free currently lists 2,000 minutes/month). | Workflow minutes/storage can be exhausted; jobs may be blocked until quota resets or plan changes. | Public standard runner usage does not bill; do not enable private-repo paid overage or larger paid runners. | Keep standard runners and cancel redundant workflows. [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| Resend transactional email | Free: 3,000 emails/month, 100/day, 1 sending domain, 1 webhook endpoint; 30-day data retention. SMTP relay supported. | Requests beyond included allowance are rejected/limited until reset or upgrade; no paid overage is authorized. | Free plan is $0; no upgrade or paid usage is authorized. | Use only for signup confirmation and password reset. [Pricing](https://resend.com/pricing) · [SMTP](https://resend.com/docs/send-with-smtp) |
+| Cloudflare Realtime TURN (optional, not approved) | 1,000 GB/month free for Cloudflare Realtime TURN; then $0.05/GB outbound. STUN is free/unlimited but is not a relay. | Beyond free allowance, TURN traffic is billable; expired credentials disconnect allocations. | **Yes.** Usage beyond the allowance can appear on Cloudflare bill. | Keep managed TURN disabled until billing settings and a hard no-spend ceiling are verified. Otherwise mark it **BLOCKED (cost)**. [TURN FAQ](https://developers.cloudflare.com/realtime/turn/faq/) · [TURN pricing](https://developers.cloudflare.com/realtime/sfu/platform/pricing/) |
+| Custom domain | Vercel project subdomain included; branded domain registration/renewal is not free. | Domain expires unless renewed. | **Yes**, registrar renewals cost money. | Use the supplied Vercel hostname. Custom domain is **BLOCKED (cost)** unless owner separately funds it. [Vercel Hobby](https://vercel.com/docs/plans/hobby) |
+
+**Corrections and caveats**
+- Supabase Free currently lists 5 GB uncached plus 5 GB cached egress, not simply 5 GB total. The quota is shared across the organization and services.
+- Realtime's 200 concurrent connections is not its only limit; message rate, join rate and monthly messages matter too.
+- Free-plan overages do not automatically charge a card, but may interrupt service through Fair Use restrictions.
+- Cloudflare TURN's allowance is not a blanket guarantee that any TURN architecture is free. Beyond 1,000 GB it is billable.
+- Vercel Hobby is for personal, non-commercial use. If Chatter becomes commercial, a compliant free alternative must be verified or launch marked BLOCKED (cost).
+- Re-check every official source before each release and record the new checked date if limits change.
+
+### Email signup and password reset at ₹0
+
+1. Keep Supabase Auth email/password and free OAuth providers. Do not add SMS OTP; SMS is **BLOCKED (cost)** because delivery is chargeable.
+2. Configure Supabase Auth custom SMTP with Resend Free after verifying a sender domain and confirming SMTP relay availability on the account. Resend's published free allowance is 3,000 messages/month and 100/day, with one domain.
+3. Use Supabase built-in SMTP only for local/team testing: it sends only to team-authorized addresses and is limited to 2 messages/hour.
+4. Reserve a daily budget, initially 70 transactional auth emails/day, leaving headroom below the provider's 100/day cap. Enforce per-account and per-IP resend cooldowns and a global daily circuit breaker.
+5. Keep SMTP/API credentials server-side in Supabase Auth configuration/secret storage. Never expose them in Vite variables or browser code.
+6. At quota exhaustion, show a retry-later error and leave the account unconfirmed. Never disable email confirmation to evade the limit.
+7. **BLOCKED (cost):** guaranteed delivery above 3,000/month or 100/day, paid sender domain, dedicated IP, or SLA-backed sending cannot be promised at ₹0.
+
+### Database and Storage backup/restore at ₹0
+
+Supabase Free does not include automatic backups. This is an owner-run process, not a managed service. Keep encrypted backups outside the production project, preferably on an owner-controlled encrypted disk plus a second independently controlled copy. Never commit backups or secrets.
+
+**Database export**
+- Install and pin Supabase CLI and PostgreSQL client tools locally.
+- Use the direct database connection string from the Supabase dashboard; do not use a transaction-pooler connection for pg_dump.
+- Create a logical dump, for example:
+  ```bash
+  pg_dump --format=custom --no-owner --no-acl \
+    --file="chatter-db-$(date -u +%Y%m%dT%H%M%SZ).dump" \
+    "$SUPABASE_DB_URL"
+  ```
+- Document whether roles/globals are separately required. Do not restore Supabase-managed platform roles blindly.
+- Record timestamp, database version, tool versions, command and SHA-256 checksum; encrypt the artifact at rest.
+
+**Storage export**
+- A Postgres dump does not include uploaded object bytes. Export every bucket separately through the Storage API or S3-compatible interface using a server-side-only least-privilege credential.
+- Export a manifest with bucket, object path, byte size, MIME type, cache-control, timestamps and relevant metadata. Download each object preserving bucket/path and verify byte count and SHA-256.
+- Include private and public buckets, versions if enabled, and objects referenced by message/status rows. Reconcile manifest object count and bytes against storage.objects.
+- Never place a service-role key in the client, command history, Git or manifest. Load credentials from protected local environment/secret storage and rotate if exposed.
+
+**Restore rehearsal**
+- Restore the database dump into a separate local Supabase stack or disposable staging project, never production. Reapply/verify schema, functions, triggers, grants, RLS, bucket definitions and Realtime publication settings from versioned SQL.
+- Re-upload Storage objects to the isolated target, preserving path, content type and cache metadata. Verify counts/bytes and sample-download files for SHA-256 equality.
+- Verify critical row counts, foreign keys, functions, policies, Auth references and message-to-media references. Run only synthetic-data tests against the restored target.
+- Record restore duration, omissions and measured RPO/RTO. A backup is not accepted until this rehearsal passes.
+- Schedule a local cron/launchd job at least daily for DB dump and Storage export; alert locally on failure. Keep at least 7 daily and 4 weekly encrypted generations if disk permits; periodically perform a full restore rehearsal.
+- **BLOCKED (cost):** managed off-site backup storage with guaranteed durability, automatic Supabase backups/PITR, managed monitoring and a formal recovery SLA cannot be promised at ₹0. Local encrypted copies reduce risk but do not provide production-grade disaster-recovery guarantees.
+
+### Application-level usage quotas and abuse controls
+
+Provider quotas are organization-wide, not per-user. Chatter must impose stricter server-enforced account limits so one account cannot exhaust shared capacity. These are initial guardrails; tune only using measured usage and owner approval.
+
+| Resource / action | Initial per-account limit | Global safety stop |
+|---|---:|---:|
+| Stored media | 100 MB active objects/account; 250 MB uploaded/account per rolling 30 days | Warn at 700 MB; stop new uploads at 800 MB; hard stop at 900 MB |
+| Single upload | 10 MB image, 25 MB video, 10 MB audio/document | Reject before upload and recheck server-side; never exceed 50 MB Free bucket max |
+| Upload frequency | 20 files/hour and 100 files/day | Rate-limit by account and IP; block repeated oversized/failed attempts |
+| Estimated media egress | 500 MB/account/month | Warn at 3 GB organization estimate; at 4 GB disable nonessential previews/downloads |
+| Message sends | 30/minute, 500/day/account | Global circuit breaker if DB/Realtime usage approaches 80% |
+| Realtime channels | One authenticated socket per active tab/device where feasible; bounded channels/account | Stop new subscriptions and exponential-backoff before 200 concurrent connections |
+| Call setup | 5 attempts/minute and 30/hour/account | Disable new calls if Realtime budget or optional TURN spend guard is reached |
+| Signup/reset email | 3 resends/account/hour and 5/IP/hour; 70/day global budget | Stop before Resend 100/day limit; never bypass confirmation |
+| Search / friend requests / invites | Bounded page sizes; 20 searches/minute; 20 requests/invites/day | Global rate limiter and abuse lockout |
+
+**Enforcement requirements**
+- Enforce quota checks in trusted SQL functions/RPCs, Storage policies or Edge Functions, with atomic reservation before upload. Client-side checks are UX only.
+- Store per-account counters and rolling-window events in Postgres. Update counters transactionally on upload/delete/message creation; use idempotency keys to avoid double counting. Reconcile periodically against storage.objects and provider usage.
+- Restrict MIME types and file sizes; randomize object names; verify actual content type/size server-side; use private buckets and short-lived signed URLs.
+- Avoid permanent public media URLs, eager autoplay, repeated full-resolution downloads and unlimited preview generation. Use thumbnails and bounded pagination.
+- Direct signed-URL downloads bypass application byte accounting after URL issuance. The per-account egress limit is therefore an estimated delivery budget, not an exact cap. Log URL issuance and expected object bytes, use short expiry and enforce the global circuit breaker from provider usage metrics.
+- If exact per-user byte-level enforcement is a release requirement, route media through a metered proxy and verify its free compute/egress quota. Otherwise mark exact enforcement **BLOCKED (cost/technical limitation)**; do not claim exact enforcement.
+- Quotas fail closed for uploads and nonessential media when usage cannot be read.
+
+### Cost-blocked requirements register
+
+Any capability that cannot be delivered safely and sustainably within ₹0 must be recorded as **BLOCKED (cost)**. Do not relabel it DONE, lower acceptance criteria without approval, or quietly substitute an unreliable implementation.
+
+| Requirement / capability | Status under ₹0 | Reason / allowed response |
+|---|---|---|
+| Guaranteed production uptime and no inactivity pause on Supabase Free | **BLOCKED (cost)** | Free projects can pause and have no uptime SLA. Accept only as a labelled personal/demo service. |
+| Supabase managed automatic backups / PITR | **BLOCKED (cost)** | Not included on Free. Manual DB + Storage export and verified restore are the only approved path; do not claim managed backup/PITR. |
+| Guaranteed off-site managed backup retention and disaster-recovery SLA | **BLOCKED (cost)** | Owner-run encrypted copies are possible, but managed durable backup/SLA is not. |
+| SMS OTP / SMS recovery | **BLOCKED (cost)** | Per-message charges; use email or OAuth only. |
+| Email above Resend Free limits or guaranteed delivery SLA | **BLOCKED (cost)** | Free allowance is 3,000/month and 100/day, without paid-tier SLA. |
+| Managed Cloudflare TURN above 1,000 GB/month or without verified no-spend billing controls | **BLOCKED (cost)** | $0.05/GB after allowance can bill. Keep disabled unless strict spend protection is verified. |
+| Guaranteed calls through every NAT/firewall without a free TURN relay | **BLOCKED (cost)** | Direct P2P/STUN cannot guarantee relay connectivity. Calls remain best-effort or disabled on networks requiring paid relay. |
+| Vercel Hobby for commercial/monetized Chatter | **BLOCKED (cost/terms)** | Hobby is personal/non-commercial. A compliant commercial hosting path is not assumed free. |
+| Purchased custom domain | **BLOCKED (cost)** | Registration and renewal cost money; use provider subdomain. |
+| Exact per-user byte-level egress cap with direct Storage signed URLs | **BLOCKED (cost/technical limitation)** | App cannot observe exact bytes delivered after direct URL handoff. Metered proxy must be evaluated separately. |
+| Dedicated IP, paid email sender, premium support, paid monitoring/log drains or paid security scanner | **BLOCKED (cost)** | Do not activate or imply availability under the zero-spend plan. |
+
+### Release cost gate
+- Verify no paid plan/add-on, auto-top-up or usage-based overage is enabled. Do not add a payment method solely to unlock a free-tier feature.
+- Keep managed Cloudflare TURN disabled until billing controls and a hard no-spend ceiling are verified. A free allowance is not a hard spend cap.
+- Re-check official quotas at each release and after provider pricing changes; maintain at least 20% headroom below provider caps.
+- If a required acceptance criterion is in the cost-blocked register, release remains blocked unless the owner explicitly changes the budget constraint.
+
 ## Phase 1 — Foundation
 
 **Goal:** Establish trustworthy architecture, schema ownership, auth boundaries, authorization tests and CI before expanding features.
