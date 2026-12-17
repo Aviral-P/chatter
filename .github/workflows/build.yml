@@ -25,21 +25,6 @@ jobs:
 
   database-migrations:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: chatter_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d chatter_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-        command: postgres -c wal_level=logical
     env:
       PGHOST: localhost
       PGPORT: 5432
@@ -49,6 +34,22 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Start disposable PostgreSQL 17
+        run: |
+          docker run -d --name chatter-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB=chatter_test \
+            -p 5432:5432 postgres:17 \
+            postgres -c wal_level=logical
+          for attempt in $(seq 1 30); do
+            if docker exec chatter-postgres pg_isready -U postgres -d chatter_test; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs chatter-postgres
+          exit 1
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
@@ -67,3 +68,6 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/calls.sql
       - name: Run synthetic two-account authorization tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/disappearing_messages.sql
+      - name: Show PostgreSQL diagnostics on failure
+        if: failure()
+        run: docker logs chatter-postgres
