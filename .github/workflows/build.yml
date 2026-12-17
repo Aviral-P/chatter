@@ -71,3 +71,32 @@ jobs:
       - name: Show PostgreSQL diagnostics on failure
         if: failure()
         run: docker logs chatter-postgres
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: https://mvsjcplzwhngoltrrrgq.supabase.co
+      VITE_SUPABASE_ANON_KEY: sb_publishable_R0BRI-8dHg8KUJ_ooXbzpw_zMfGI1Ej
+      CI: "true"
+      TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
+      TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}
+      TEST_USER_B_EMAIL: ${{ secrets.TEST_USER_B_EMAIL }}
+      TEST_USER_B_PASSWORD: ${{ secrets.TEST_USER_B_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install Playwright test runner
+        run: npm install --no-save @playwright/test@1.58.2
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build against isolated test Supabase
+        run: npm run build
+      - name: Run browser tests
+        run: npx playwright test
