@@ -37,6 +37,17 @@
 | Delivery | PARTIAL — setup instructions and build workflow exist; CI does not demonstrate full quality/security gates |
 | Legal hooks | MISSING — no documented consent, grievance, retention or incident-response workflows |
 
+## Calling deployment status and immediate safety gate
+
+**Repository evidence as of 2026-12-17:**
+- `main` does **not** contain `src/CallManager.tsx`, `src/calling.css`, or the call SQL files.
+- `feature/audio-video-calling` does contain those files, including `src/CallManager.tsx` and `supabase/calls.sql`.
+- The latest feature-branch commit at the time of this update is `c54567df677734ef590d5ae40f76e81d11ae2682`. Previous Vercel deployment attempts for the calling branch were reported as blocked by deployment rate limits. This is not proof of the current production deployment target or the exact code currently served to every user.
+
+**Conclusion:** Calling is implemented on the feature branch. Whether it is live for any user cannot be conclusively established from repository files alone. There is no verified evidence that calling is live in the production `main` deployment, but a Vercel preview or manually configured production deployment may exist. Do not describe calling as globally disabled or globally live until Vercel's Production and Preview deployment targets and the live app are checked.
+
+**Mandatory first Phase 1.1 action:** inspect Vercel's production branch and active deployments, then check the actual deployed client. If any publicly accessible deployment exposes calling before the call flow has passed authorization and two-account tests, disable its call entry points / global call manager or roll that deployment back. Do not rely on hidden UI controls as authorization. If calling is intentionally kept accessible, first verify participant-only call-row RLS, private per-call Realtime channels and policies, caller/callee authorization, expiry/cleanup, abuse limits and media permissions. No code change is authorized by this audit-only update.
+
 ## Requirement-by-requirement findings
 
 ### 1. Architecture and design documents
@@ -267,3 +278,35 @@
 3. `src/App.tsx` references several Supabase RPCs for groups and disappearing messages that are not defined in the tracked `supabase/schema.sql` snapshot. Confirm whether they exist as manually applied dashboard SQL before any schema migration.
 4. The tracked schema is a bootstrap script with `CREATE TABLE IF NOT EXISTS` and policy creation, not a versioned migration history. Re-running it against a populated production project may not safely evolve the schema.
 5. No source-level or E2E tests were found; no build was run as part of this audit. Therefore no DONE claims are made.
+
+
+## Unfinished requirement → implementation phase map
+
+This map covers every requirement ID above. IDs marked N/A remain out of scope unless the product later adopts that feature. A status remains PARTIAL/MISSING until its acceptance evidence is produced; assigning a phase does not mark it complete.
+
+| Requirement IDs | Planned phase | Work / acceptance focus |
+|---|---|---|
+| ARC-1–ARC-8 | Phase 1 (ARC-8 capacity validation continues in Phase 8) | Architecture boundaries, ADRs, current Supabase topology, outbox/gateway decision, capacity assumptions. |
+| AUTH-1–AUTH-10 | Phase 1 for current auth/session review and hardening; Phase 3 for device identity and cryptographic device lifecycle | Provider configuration, session threat model, enumeration, username normalization, device/session inventory and revocation. |
+| E2E-1–E2E-12 | Phase 3; E2E media portions continue in Phase 4 | Protocol ADR, device keys, prekeys, ratchets, verification, encrypted backup, group key rotation, threat model. |
+| MSG-1–MSG-11 | Phase 2; disappearing-message lifecycle portions continue in Phase 6 | Idempotency, sequence ordering, ACK state machine, durable offline queue, gap-free sync, read watermarks, pagination and mutation semantics. |
+| RT-1–RT-6 | Phase 1 for authorization/security review; Phase 2 for messaging transport/reconnect semantics; Phase 8 for scale, backpressure and graceful operations | Supabase Realtime authorization, private channel policy, event validation/limits, reconnect and protocol versioning. |
+| GRP-1–GRP-5 | Phase 5; E2EE group-key rotation in Phase 3 design and Phase 5 implementation | Server-authoritative roles, membership history boundaries, concurrency, invites and enforced size limits. |
+| MED-1–MED-7 | Phase 1 for bucket/RLS audit; Phase 4 for encrypted media, uploads, validation and cleanup | Private Storage access, file safety, EXIF stripping, resumability, quotas, orphan cleanup and SSRF-safe previews. |
+| SNP-1–SNP-7 | Phase 6 | Atomic view-once claims, failed-download semantics, blob lifecycle, expiry, screenshot limitations and story access. SNP-7 remains N/A unless streaks are introduced. |
+| NOT-1–NOT-4 | Phase 4 | Free-tier-compatible push design, device tokens, privacy controls, encrypted/no-content notification payloads. |
+| PRV-1–PRV-9 | Phase 7; rate limiting also Phase 1/8 where security-critical | Block enforcement, privacy settings, message requests, reporting, deletion/export, discovery consent, abuse controls, audit and retention. |
+| SEC-1–SEC-9 | Phase 1 for SEC-1–SEC-6 and Supabase review; Phase 8 for ongoing supply-chain, incident and hardening work | RLS, input validation, security headers, secret hygiene, rate limits, redacted logs, dependency scans, least privilege and incident runbook. |
+| DB-1–DB-7 | Phase 1 for migration/schema baseline and backups; Phase 2 for message sequencing; Phase 3 for device/key schema; Phase 8 for measured partitioning/archive | Schema inventory, constraints, indexes, migration discipline, sequence allocator, backup/restore, measured partition decisions. DB-7 remains N/A until metrics justify it. |
+| UX-1–UX-10 | Phase 2 for messaging/offline UX; Phase 3 for multi-device identity UX; Phase 7 for privacy/accessibility controls; Phase 8 for reliability polish | IndexedDB, drafts, composer, virtualization, accessibility, themes, device coordination and destructive-action safety. |
+| OPS-1–OPS-6 | Phase 1 for safe backup/migration operations; Phase 8 for reliability, telemetry, SLOs, load and outage handling | Timeouts/retries, readiness, metrics/tracing/alerts, latency measurement, load tests and graceful degradation. |
+| TST-1–TST-5 | Phase 1 baseline and authorization tests; Phase 2 delivery/E2E tests; Phase 3 cryptographic tests; Phase 8 resilience/load tests | Unit/integration/E2E, RLS matrix, duplicate/lost-ACK, offline, crypto, clock-skew and load coverage. |
+| DEV-1–DEV-3 | Phase 1 for reproducible local/test setup and CI; Phase 8 for release/staging/rollback operations | Setup/seed workflow, CI quality gates, staging isolation and rollback. |
+| LAW-1–LAW-4 | Phase 7, with legal/security operational hooks in Phase 8 | Consent, erasure, grievance, incident/log retention and replaceable identity-provider assessment; qualified human legal review required. |
+
+### Explicit placement of the cross-cutting groups requested in review
+
+- **AUTH:** Phase 1 reviews Supabase Auth, browser session storage, enumeration and account protections. Device identity, per-device revocation and cryptographic key lifecycle are Phase 3.
+- **MSG:** Phase 2 owns reliable 1:1 delivery, sequence numbers, idempotency, ACKs, offline queue, sync and read watermarks. Expiry/view-once semantics move to Phase 6.
+- **RT:** Phase 1 audits Realtime authorization and private-channel policies. Phase 2 hardens message event/reconnect semantics. Phase 8 handles scale, backpressure, observability and graceful shutdown.
+- **OPS:** Phase 1 establishes safe backups, restore verification and migration operations. Phase 8 implements monitoring, SLOs, load/reconnect tests, retries, failure recovery and operational runbooks.
