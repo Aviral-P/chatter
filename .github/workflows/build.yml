@@ -97,6 +97,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/calls.sql
       - name: Fix call conversation membership policy
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_fix_call_conversation_scope.sql
+      - name: Grant Supabase default table access for synthetic authenticated role
+        run: psql -v ON_ERROR_STOP=1 -c 'GRANT SELECT ON public.conversation_members TO authenticated'
       - name: Run synthetic two-account authorization tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/disappearing_messages.sql
       - name: Show PostgreSQL diagnostics on failure
