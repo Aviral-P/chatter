@@ -1291,3 +1291,38 @@ body{overflow:hidden}
 .sound-option input{flex:none}
 .sound-option input:disabled{opacity:.4;cursor:not-allowed}
 .sound-preferences .button{margin-top:3px}
+
+
+/* Chatter message media polish */
+.audio-play-button:disabled{opacity:.5;cursor:wait;box-shadow:none}
+.audio-wave i{transition:background .16s ease,opacity .16s ease,transform .16s ease}
+.audio-wave i.played{background:#fff;opacity:1;transform:scaleY(1.08)}
+.audio-wave-loading i{animation:audio-wave-pulse 1s ease-in-out infinite alternate}
+.audio-wave-loading i:nth-child(3n){animation-delay:.18s}
+.audio-wave-loading i:nth-child(3n + 1){animation-delay:.34s}
+@keyframes audio-wave-pulse{from{opacity:.35;transform:scaleY(.7)}to{opacity:.95;transform:scaleY(1.08)}}
+.audio-time{min-height:13px}
+.audio-time span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.forwarded-message-context{display:flex;align-items:center;gap:9px;margin:0 0 10px;padding:9px 11px;border:1px solid color-mix(in srgb,#a99cff 30%,transparent);border-radius:12px;background:color-mix(in srgb,#9183ff 10%,transparent)}
+.forwarded-context-icon{width:28px;height:28px;display:grid;place-items:center;flex:none;border-radius:9px;background:#9183ff20;color:#b9adff}
+.forwarded-message-context>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.forwarded-message-context b{font-size:11px;color:var(--text);font-weight:900}
+.forwarded-message-context small{font-size:10px;color:var(--muted)}
+.forward-preview-card{box-shadow:0 12px 32px #0002}
+.forward-preview-content{align-items:flex-start;flex-direction:column}
+.forward-preview-main{display:flex;align-items:center;gap:11px;width:100%;min-width:0}
+.forward-preview-main>div:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.forward-preview-main b{font-size:13px;overflow-wrap:anywhere;color:#f0f2fc}
+.forward-preview-main small,.forward-preview-footnote{font-size:10px;color:#9aa7c1}
+.forward-preview-content>.audio-message-player{width:100%;max-width:100%;margin:0}
+.forward-preview-footnote{padding-top:9px;border-top:1px solid #ffffff14;width:100%}
+.attachment-image-thumb{width:54px;height:54px;flex:none;object-fit:cover;border-radius:11px;border:1px solid #ffffff22}
+.composer-wrap{position:relative}
+.composer-dragging{outline:2px dashed #a99cff;outline-offset:-7px;border-radius:18px;background:#9183ff0d}
+.composer-dragging:after{content:"Drop your photo or video to attach";position:absolute;inset:8px;z-index:8;display:grid;place-items:center;padding:20px;border:1px dashed #a99cff;border-radius:15px;background:#171c30ed;color:#e9e5ff;font:900 13px 'Nunito',sans-serif;text-align:center;pointer-events:none}
+@media(max-width:520px){
+ .forward-preview-card{padding:12px}
+ .forward-preview-main .forward-preview-icon{width:36px;height:36px}
+ .attachment-image-thumb{width:46px;height:46px}
+ .composer-dragging:after{font-size:12px}
+}
