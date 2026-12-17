@@ -9,7 +9,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -24,7 +24,7 @@ jobs:
         run: npm run build
 
   database-migrations:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       PGHOST: localhost
       PGPORT: 5432
@@ -73,7 +73,7 @@ jobs:
         run: docker logs chatter-postgres
 
   browser-e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       VITE_SUPABASE_URL: https://mvsjcplzwhngoltrrrgq.supabase.co
       VITE_SUPABASE_ANON_KEY: sb_publishable_R0BRI-8dHg8KUJ_ooXbzpw_zMfGI1Ej
