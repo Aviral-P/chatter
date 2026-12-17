@@ -216,6 +216,7 @@ export default function App() {
   const [peopleQuery, setPeopleQuery] = useState("");
   const [composer, setComposer] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -1316,7 +1317,7 @@ export default function App() {
                           <button type="button" className="button primary small" onClick={() => void saveEdit(m)} disabled={busy || !editDraft.trim()}>{busy ? "Saving…" : "Save"}</button>
                         </div>
                       </div> : <>
-                        {m.forwarded_from && <div className="forwarded-label"><Forward size={12} /> Forwarded</div>}
+                        {m.forwarded_from && <div className="forwarded-message-context"><span className="forwarded-context-icon"><Forward size={13} /></span><span><b>Forwarded message</b><small>Shared from another conversation</small></span></div>}
                         {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
                         {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
                           {(m.signed_media_url || (!m.media_path ? m.media_url : null)) && (m.media_type?.startsWith("audio/") ? <AudioMessagePlayer src={m.signed_media_url || m.media_url || ""} mine={mine} /> : m.media_type?.startsWith("video/") ? <video controls src={m.signed_media_url || m.media_url || undefined} className="message-media" /> : <a href={m.signed_media_url || m.media_url || undefined} target="_blank" rel="noreferrer"><img src={m.signed_media_url || m.media_url || undefined} className="message-media" alt="Shared media" /></a>)}
@@ -1344,7 +1345,7 @@ export default function App() {
             })}
             <div ref={bottomRef} />
           </div>
-          <form className="composer-wrap" onSubmit={sendMessage}>
+          <form className={`composer-wrap ${isDraggingFile ? "composer-dragging" : ""}`} onSubmit={sendMessage} onDragEnter={e => { e.preventDefault(); if (e.dataTransfer.types.includes("Files")) setIsDraggingFile(true); }} onDragOver={e => { e.preventDefault(); if (e.dataTransfer.types.includes("Files")) setIsDraggingFile(true); }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDraggingFile(false); }} onDrop={e => { e.preventDefault(); setIsDraggingFile(false); const dropped = e.dataTransfer.files?.[0]; if (dropped && /^(image|video)\//.test(dropped.type)) setFile(dropped); else if (dropped) notify("Choose an image or video to attach."); }}>
             {replyTo && <div className="reply-composer"><span className="reply-composer-icon"><Reply size={15} /></span><div><small>REPLYING TO {replyTo.sender_id === userId ? "YOURSELF" : (replyTo.sender?.display_name || "MESSAGE").toUpperCase()}</small><b>{replyTo.deleted_for_everyone ? "This message was deleted" : replyTo.content || (replyTo.media_url ? "Attachment" : "Message")}</b></div><button type="button" className="icon-button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={16} /></button></div>}
             {file && <div className="attachment-preview-card">
               <div className="attachment-preview-icon">{file.type.startsWith("audio/") ? <Mic size={19} /> : file.type.startsWith("video/") ? <Video size={19} /> : <ImageIcon size={19} />}</div>
@@ -1418,8 +1419,9 @@ export default function App() {
           <div className="forward-preview-heading"><Forward size={14} /><span>FORWARDING MESSAGE</span></div>
           <div className="forward-preview-content">
             {forwardingMessage.media_type?.startsWith("image/") && (forwardingMessage.signed_media_url || forwardingMessage.media_url) && <img src={forwardingMessage.signed_media_url || forwardingMessage.media_url || ""} alt="Attachment preview" />}
-            <div className="forward-preview-icon">{forwardingMessage.media_type?.startsWith("audio/") ? <Mic size={20} /> : forwardingMessage.media_type?.startsWith("video/") ? <Video size={20} /> : <MessageCircle size={20} />}</div>
-            <div><b>{forwardingMessage.content || (forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video attachment" : "Photo attachment")}</b><small>{forwardingMessage.media_type?.startsWith("audio/") ? "Audio message" : forwardingMessage.media_type?.startsWith("video/") ? "Video" : forwardingMessage.media_type?.startsWith("image/") ? "Photo" : "Text message"} · Original message stays in its chat</small></div>
+            <div className="forward-preview-main"><div className="forward-preview-icon">{forwardingMessage.media_type?.startsWith("audio/") ? <Mic size={20} /> : forwardingMessage.media_type?.startsWith("video/") ? <Video size={20} /> : <MessageCircle size={20} />}</div><div><b>{forwardingMessage.content || (forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video attachment" : forwardingMessage.media_type?.startsWith("image/") ? "Photo attachment" : "Message")}</b><small>{forwardingMessage.sender?.display_name || "Original sender"} · {forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video" : forwardingMessage.media_type?.startsWith("image/") ? "Photo" : "Text message"}</small></div></div>
+            {forwardingMessage.media_type?.startsWith("audio/") && (forwardingMessage.signed_media_url || forwardingMessage.media_url) && <AudioMessagePlayer src={forwardingMessage.signed_media_url || forwardingMessage.media_url || ""} />}
+            <small className="forward-preview-footnote">The original message remains in its conversation.</small>
           </div>
         </div>
         <label>Choose a conversation
