@@ -1,13 +1,9 @@
 \set ON_ERROR_STOP on
 
 -- Synthetic accounts and a direct conversation. No production data is used.
-insert into auth.users(id,email) values
- ('00000000-0000-0000-0000-000000000001','alice@example.test'),
- ('00000000-0000-0000-0000-000000000002','bob@example.test');
-
-insert into public.profiles(id,email,username,display_name) values
- ('00000000-0000-0000-0000-000000000001','alice@example.test','alice_ci','Alice'),
- ('00000000-0000-0000-0000-000000000002','bob@example.test','bob_ci','Bob');
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000001','alice@example.test','{"username":"alice_ci","display_name":"Alice"}'),
+ ('00000000-0000-0000-0000-000000000002','bob@example.test','{"username":"bob_ci","display_name":"Bob"}');
 
 insert into public.conversations(id,type,created_by)
 values ('10000000-0000-0000-0000-000000000001','direct','00000000-0000-0000-0000-000000000001');
