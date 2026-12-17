@@ -8,11 +8,13 @@
 
 ## Executive result
 
-**RLS hardening required — no direct client table grants observed**
+**RLS hardening required; message-view read grant mismatch; cleanup secret exposure requires rotation**
 
 The live Supabase catalog reports **RLS disabled on `public.message_view_recipients`**. Supabase's advisory flags this as critical. A separate privilege check found that `anon`, `authenticated`, and `service_role` have **no SELECT, INSERT, UPDATE, or DELETE table privileges** on this table; only `postgres` has those privileges. Therefore, direct client-role access was not demonstrated. RLS is still required as defense-in-depth and to prevent accidental future exposure if grants change.
 
 The application does not directly query this table. It accesses the disappearing-message lifecycle through `SECURITY DEFINER` routines (`mark_message_viewed`, `mark_conversation_left`, `set_disappearing_mode`) and triggers, all observed as owned by `postgres`. These routines validate `auth.uid()` and conversation membership before acting. Trigger functions maintain the recipient snapshot. This supports a least-privilege design with **RLS enabled, no client policies, and no client table grants**; owner-executed definer routines continue to operate because `FORCE ROW LEVEL SECURITY` is false.
+
+A separate client-read-path check found that `src/App.tsx` directly selects `message_id,expires_at` from `public.message_views` for the signed-in user in both initial and paginated message loads. The live table has an RLS SELECT policy restricting rows to `user_id = auth.uid()`, but the observed table grants do not include `SELECT` for `authenticated`. RLS policies do not grant SQL privileges. A repository-only migration `supabase/migrations/20261217_grant_own_message_views_select.sql` therefore grants `SELECT` to `authenticated` (and revokes all from `anon`) while retaining the existing own-row policy. This migration is **not applied live** and must be validated against isolated staging before any rollout.
 
 A dedicated migration has been added to the feature branch: `supabase/migrations/20261217_lock_down_message_view_recipients.sql`. It enables RLS and explicitly revokes client-role privileges. **It has not been applied to the live database.** It must wait for the documented backup and isolated restore gate, then be tested on disposable staging first.
 
@@ -39,18 +41,20 @@ A dedicated migration has been added to the feature branch: `supabase/migrations
 
 ## Schema drift discovered
 
-The tracked `supabase/schema.sql` does not define `message_view_recipients`, `message_views`, `conversation_disappearing_settings`, or the disappearing-message RPC/trigger functions found in the live database. The application calls `mark_message_viewed`, `mark_conversation_left`, and `set_disappearing_mode`, but these definitions are not reproducible from the current checked-in bootstrap schema.
+The tracked `supabase/schema.sql` does not define `message_view_recipients`, `message_views`, `conversation_disappearing_settings`, or the disappearing-message RPC/trigger functions found in the live database. The application calls `mark_message_viewed`, `mark_conversation_left`, and `set_disappearing_mode`, but these definitions are not reproducible from the current checked-in bootstrap schema. Catalog inspection also found the `apply_shorter_retention_immediately` trigger function and trigger, plus scheduled cleanup jobs for statuses, messages, and media. The cron job invoking the media-cleanup Edge Function contains a credential in its stored command; the value is intentionally omitted from this repository. Treat that credential as exposed and rotate it, then update the scheduled job through a controlled process. No secret or cron command has been copied into repository migrations.
 
 This means a fresh Supabase project created only from the current `supabase/schema.sql` will not reproduce the live disappearing-message feature. Before calling the schema/migration foundation complete, capture the complete live definitions as ordered, versioned migrations, reconcile the bootstrap path, and test a clean database build plus upgrade path in isolated staging. Do not copy live user data or secrets into migrations.
 
 ## Required next steps — in order
 
-1. **Apply and verify RLS hardening.** The client does not need direct table access; test the no-policy/no-client-grant design on disposable staging. Apply the checked-in migration only after the production backup + isolated restore gate passes.
-2. **Complete Supabase security review.** Finish function-by-function SECURITY DEFINER review (fixed search_path, explicit auth checks, argument validation, owner/grants), grants, triggers, publication membership, Realtime private-channel policies and every Storage policy. Record the evidence and remaining drift.
-3. **Resolve Vercel ownership.** Identify which Vercel team/account owns the two Chatter URLs and which deployment is production. Until then, call-feature exposure and rollback status remain unverified.
-4. **Back up and rehearse restore.** Follow the zero-cost DB + Storage export/restore process in `docs/PLAN.md`. Do not make schema/policy changes until a full isolated restore rehearsal passes.
-5. **Implement and verify in isolated staging only.** No production tests, migrations, seeds, destructive SQL, or policy experiments.
+1. **Resolve and verify the message-view client grant.** Test the new authenticated SELECT grant together with the existing `user_id = auth.uid()` RLS policy on disposable staging. Do not broaden to other operations or expose recipient snapshots.
+2. **Rotate the exposed cleanup credential.** Issue a new secret, update the Edge Function's configured secret and the `pg_cron` job command in a coordinated operation, verify successful cleanup, and revoke the old value. Do not print the value in logs, SQL output, docs, or commits.
+3. **Apply and verify RLS hardening.** Test the no-policy/no-client-grant recipient-snapshot design on disposable staging. Apply the checked-in migration only after the production backup + isolated restore gate passes.
+4. **Complete Supabase security review.** Finish function-by-function SECURITY DEFINER review (fixed search_path, explicit auth checks, argument validation, owner/grants), grants, triggers, publication membership, Realtime private-channel policies and every Storage policy. Record the evidence and remaining drift.
+5. **Resolve Vercel ownership.** Identify which Vercel team/account owns the two Chatter URLs and which deployment is production. Until then, call-feature exposure and rollback status remain unverified.
+6. **Back up and rehearse restore.** Follow the zero-cost DB + Storage export/restore process in `docs/PLAN.md`. Do not make schema/policy changes until a full isolated restore rehearsal passes.
+7. **Implement and verify in isolated staging only.** No production tests, migrations, seeds, destructive SQL, or policy experiments.
 
 ## Verification boundary
 
-This review included read-only catalog/privilege/function inspection and a repository-only migration addition. It did not run application tests, two-account tests, migrations, seeds, production HTTP probes, or production deployment changes. No requirement is marked DONE by this review.
+This review included read-only catalog/privilege/function/cron inspection and repository-only migration additions. It did not run application tests, two-account tests, migrations, seeds, production HTTP probes, or production deployment changes. No requirement is marked DONE by this review.
