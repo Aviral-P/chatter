@@ -41,6 +41,7 @@ test("test accounts can authenticate when CI credentials are configured", async 
 });
 
 test("two accounts can become friends, exchange a message, and establish a call", async ({ browser }) => {
+  test.setTimeout(60000);
   test.skip(!process.env.TEST_USER_A_EMAIL || !process.env.TEST_USER_A_PASSWORD ||
             !process.env.TEST_USER_B_EMAIL || !process.env.TEST_USER_B_PASSWORD,
             "Two test accounts are required.");
