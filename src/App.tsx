@@ -677,7 +677,12 @@ export default function App() {
         viewedMessageIdsRef.current.clear();
       })
       .on("broadcast", { event: "read_receipt" }, () => { void refreshReadReceipts(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => { void loadMessages(active.id); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, payload => {
+        const reaction = (payload.new || payload.old) as { message_id?: string; user_id?: string } | undefined;
+        const targetMessage = messages.find(message => message.id === reaction?.message_id);
+        if (reaction?.user_id && reaction.user_id !== userId && targetMessage?.sender_id === userId) playSound("reaction");
+        void loadMessages(active.id);
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_pins", filter: `conversation_id=eq.${active.id}` }, () => { void loadPinnedMessages(active.id); })
       .on("postgres_changes", {
         event: "*", schema: "public", table: "messages",
