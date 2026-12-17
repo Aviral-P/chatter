@@ -7,6 +7,7 @@ import {
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
 import CallManager from "./CallManager";
+import { playAppSound, type AppSound } from "./lib/sounds";
 
 type Tab = "chats" | "friends" | "requests";
 type GroupMember = { user_id: string; display_name: string; username: string; avatar_url: string | null; role: "admin" | "member"; joined_at: string };
@@ -171,6 +172,22 @@ function AudioMessagePlayer({ src, mine = false }: { src: string; mine?: boolean
 
 export default function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => { try { return localStorage.getItem("chatter-theme") === "light" ? "light" : "dark"; } catch { return "dark"; } });
+  const [soundSettings, setSoundSettings] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("chatter-sounds") || "{}");
+      return { enabled: saved.enabled !== false, sent: saved.sent !== false, reactions: saved.reactions !== false, notifications: saved.notifications !== false };
+    } catch { return { enabled: true, sent: true, reactions: true, notifications: true }; }
+  });
+  const soundSettingsRef = useRef(soundSettings);
+  useEffect(() => {
+    soundSettingsRef.current = soundSettings;
+    try { localStorage.setItem("chatter-sounds", JSON.stringify(soundSettings)); } catch { /* storage may be unavailable */ }
+  }, [soundSettings]);
+  const playSound = (kind: AppSound) => {
+    const settings = soundSettingsRef.current;
+    const allowed = settings.enabled && (kind === "sent" ? settings.sent : kind === "reaction" ? settings.reactions : settings.notifications);
+    if (allowed) playAppSound(kind);
+  };
   const [sessionReady, setSessionReady] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -600,10 +617,15 @@ export default function App() {
     const channel = client.channel(`user-updates-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, () => { loadFriends(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "conversation_members", filter: `user_id=eq.${userId}` }, () => { loadConversations(); })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => { loadConversations(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, payload => {
+        loadConversations();
+        const incoming = payload.new as { sender_id?: string; conversation_id?: string };
+        if (incoming.sender_id && incoming.sender_id !== userId &&
+            (document.visibilityState !== "visible" || active?.id !== incoming.conversation_id)) playSound("notification");
+      })
       .subscribe();
     return () => { void client.removeChannel(channel); };
-  }, [userId, loadFriends, loadConversations]);
+  }, [userId, active?.id, loadFriends, loadConversations]);
 
   useEffect(() => {
     viewedMessageIdsRef.current.clear();
@@ -1072,6 +1094,7 @@ export default function App() {
         conversation_id: active.id, sender_id: userId, content: composer.trim() || null, media_url, media_path, media_type, reply_to_id: replyTo?.id || null
       });
       if (error) throw error;
+      playSound("sent");
       sendTyping(false);
       setComposer(""); setReplyTo(null); setFile(null); if (fileRef.current) fileRef.current.value = "";
       await loadMessages(active.id); await loadConversations();
@@ -1124,6 +1147,7 @@ export default function App() {
       ? await client.from("message_reactions").delete().eq("message_id", message.id).eq("user_id", userId)
       : await client.from("message_reactions").upsert({ message_id: message.id, user_id: userId, emoji }, { onConflict: "message_id,user_id" });
     if (result.error) { notify(result.error.message); return; }
+    if (!alreadyReacted) playSound("reaction");
     setReactionPickerFor(null);
     await loadMessages(message.conversation_id);
   }
@@ -1362,7 +1386,8 @@ export default function App() {
         })()}
       </div>
     </Modal>}
-    {profileOpen && <Modal title="Your profile" onClose={() => setProfileOpen(false)}>
+    {profileOpen && <Modal title="Your profile & preferences" onClose={() => setProfileOpen(false)}>
+
       <form className="modal-form" onSubmit={saveProfile}>
         <div className="profile-preview"><Avatar profile={{ ...profile, display_name: profileName }} size="lg" /><div><b>{profileName || profile.display_name}</b><small>@{profileUsername || profile.username}</small></div></div>
         <label>Display name<input className="input" value={profileName} onChange={e => setProfileName(e.target.value)} required /></label>
@@ -1370,6 +1395,16 @@ export default function App() {
         <label>Profile picture<input className="input file-input" type="file" accept="image/*" onChange={e => setProfileFile(e.target.files?.[0] || null)} /></label>
         <button className="button primary full" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
       </form>
+      <section className="sound-preferences" aria-label="Sound preferences">
+        <div className="sound-preferences-heading"><div><b>Sound effects</b><small>Little sounds for your conversations</small></div>
+          <label className="sound-toggle"><input type="checkbox" checked={soundSettings.enabled} onChange={e => setSoundSettings(prev => ({ ...prev, enabled: e.target.checked }))} /><span>Enabled</span></label>
+        </div>
+        <label className="sound-option"><span><b>Sent messages</b><small>A soft pop when your message is sent</small></span><input type="checkbox" checked={soundSettings.sent} disabled={!soundSettings.enabled} onChange={e => setSoundSettings(prev => ({ ...prev, sent: e.target.checked }))} /></label>
+        <label className="sound-option"><span><b>Reactions</b><small>A cheerful tone when you react</small></span><input type="checkbox" checked={soundSettings.reactions} disabled={!soundSettings.enabled} onChange={e => setSoundSettings(prev => ({ ...prev, reactions: e.target.checked }))} /></label>
+        <label className="sound-option"><span><b>Notifications</b><small>Sound for messages in other chats or while away</small></span><input type="checkbox" checked={soundSettings.notifications} disabled={!soundSettings.enabled} onChange={e => setSoundSettings(prev => ({ ...prev, notifications: e.target.checked }))} /></label>
+        <button type="button" className="button secondary full" onClick={() => playSound("notification")}>Preview notification sound</button>
+        <p className="tiny muted">Preferences are saved on this device. Your browser may require one interaction before sounds can play.</p>
+      </section>
     </Modal>}
 
     {forwardingMessage && <Modal title="Forward message" onClose={() => { setForwardingMessage(null); setForwardTargetId(""); }}>
