@@ -109,17 +109,17 @@ as $$ select exists(select 1 from public.conversation_members where conversation
 
 create or replace function public.is_friend(other uuid)
 returns boolean language sql stable security definer set search_path=public
-as $ select exists(
+as $$ select exists(
   select 1 from public.friendships where status='accepted'
   and ((requester_id=auth.uid() and addressee_id=other) or (requester_id=other and addressee_id=auth.uid()))
-) $;
+) $$;
 
 create or replace function public.are_friends(a uuid,b uuid)
 returns boolean language sql stable security definer set search_path=public
-as $ select exists(
+as $$ select exists(
  select 1 from public.friendships f where f.status='accepted'
  and ((f.requester_id=a and f.addressee_id=b) or (f.requester_id=b and f.addressee_id=a))
-) $;
+) $$;
 
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path=public
@@ -166,7 +166,7 @@ language sql
 stable
 security invoker
 set search_path = ''
-as $
+as $$
   select
     cm.conversation_id,
     count(m.id)::bigint as unread_count
@@ -182,7 +182,7 @@ as $
    )
   where cm.user_id = (select auth.uid())
   group by cm.conversation_id;
-$;
+$$;
 
 alter table public.profiles enable row level security;
 alter table public.friendships enable row level security;
@@ -256,14 +256,14 @@ create policy "members unpin messages" on public.message_pins for delete to auth
 grant select, insert, delete on public.message_pins to authenticated;
 
 
-do $ begin
+do $$ begin
   if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_reactions') then
     alter publication supabase_realtime add table public.message_reactions;
   end if;
   if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_pins') then
     alter publication supabase_realtime add table public.message_pins;
   end if;
-end $;
+end $$;
 
 grant execute on function public.search_profiles(text) to authenticated;
 grant execute on function public.get_or_create_dm(uuid) to authenticated;

@@ -1,0 +1,135 @@
+name: Build and database checks
+concurrency:
+  group: chatter-ci-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: true
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build application
+        run: npm run build
+
+  database-migrations:
+    runs-on: ubuntu-24.04
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: chatter_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Start disposable PostgreSQL 17
+        run: |
+          docker run -d --name chatter-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB=chatter_test \
+            -p 5432:5432 postgres:17 \
+            postgres -c wal_level=logical
+          for attempt in $(seq 1 30); do
+            if docker exec chatter-postgres pg_isready -U postgres -d chatter_test; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs chatter-postgres
+          exit 1
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create isolated Supabase compatibility stubs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stubs.sql
+      - name: Apply clean-install bootstrap schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/schema.sql
+      - name: Apply disappearing-message migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_disappearing_messages.sql
+      - name: Apply message-view permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_grant_own_message_views_select.sql
+      - name: Apply recipient-snapshot lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_lock_down_message_view_recipients.sql
+      - name: Enable message and member realtime publication
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_enable_message_and_member_realtime.sql
+      - name: Verify message and member realtime publication
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          BEGIN
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_publication_tables
+              WHERE pubname = 'supabase_realtime'
+                AND schemaname = 'public'
+                AND tablename = 'messages'
+            ) THEN
+              RAISE EXCEPTION 'messages missing from supabase_realtime';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_publication_tables
+              WHERE pubname = 'supabase_realtime'
+                AND schemaname = 'public'
+                AND tablename = 'conversation_members'
+            ) THEN
+              RAISE EXCEPTION 'conversation_members missing from supabase_realtime';
+            END IF;
+          END
+          $$;
+          SQL
+      - name: Apply calling schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/calls.sql
+      - name: Fix call conversation membership policy
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_fix_call_conversation_scope.sql
+      - name: Grant Supabase default table access for synthetic authenticated role
+        run: psql -v ON_ERROR_STOP=1 -c 'GRANT SELECT ON public.conversation_members, public.conversations TO authenticated'
+      - name: Run synthetic two-account authorization tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/disappearing_messages.sql
+      - name: Show PostgreSQL diagnostics on failure
+        if: failure()
+        run: docker logs chatter-postgres
+
+  browser-e2e:
+    runs-on: ubuntu-24.04
+    env:
+      VITE_SUPABASE_URL: https://mvsjcplzwhngoltrrrgq.supabase.co
+      VITE_SUPABASE_ANON_KEY: sb_publishable_R0BRI-8dHg8KUJ_ooXbzpw_zMfGI1Ej
+      CI: "true"
+      TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
+      TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}
+      TEST_USER_B_EMAIL: ${{ secrets.TEST_USER_B_EMAIL }}
+      TEST_USER_B_PASSWORD: ${{ secrets.TEST_USER_B_PASSWORD }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install Playwright test runner
+        run: npm install --no-save @playwright/test@1.58.2
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build against isolated test Supabase
+        run: npm run build
+      - name: Run browser tests
+        run: npx playwright test
