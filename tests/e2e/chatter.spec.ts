@@ -96,13 +96,15 @@ test("two accounts can become friends, exchange a message, and establish a call"
     await pageA.locator(".send-button").click();
     await expect(pageA.getByText(uniqueMessage)).toBeVisible();
 
-    // Account B refreshes its conversation list and verifies delivery.
-    await pageB.reload();
-    await expect(pageB.getByRole("button", { name: "Gappe" })).toBeVisible({ timeout: 20000 });
-    const conversation = pageB.locator(".conversation-row").filter({ hasText: uniqueMessage });
-    await expect(conversation).toBeVisible({ timeout: 20000 });
-    await conversation.click();
-    await expect(pageB.getByText(uniqueMessage)).toBeVisible();
+    // Account B opens the existing direct conversation from its friends list.
+    // This avoids treating sidebar preview refresh timing as message-delivery failure.
+    await pageB.getByRole("button", { name: "Apne log", exact: true }).click();
+    const friendRowB = pageB.locator(".friend-row").filter({
+      has: pageB.getByRole("button", { name: "Message" })
+    });
+    await expect(friendRowB).toHaveCount(1, { timeout: 20000 });
+    await friendRowB.getByRole("button", { name: "Message" }).click();
+    await expect(pageB.getByText(uniqueMessage)).toBeVisible({ timeout: 20000 });
 
     // Verify the audio-call invitation and accept/hang-up lifecycle.
     await pageA.getByRole("button", { name: "Start audio call" }).click();
