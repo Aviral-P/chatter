@@ -1,4 +1,4 @@
-name: Build
+name: Build and database checks
 on:
   push:
     branches:
@@ -22,3 +22,48 @@ jobs:
         run: npm ci
       - name: Build application
         run: npm run build
+
+  database-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: chatter_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chatter_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+        command: postgres -c wal_level=logical
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: chatter_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create isolated Supabase compatibility stubs
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/supabase_stubs.sql
+      - name: Apply clean-install bootstrap schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/schema.sql
+      - name: Apply disappearing-message migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_disappearing_messages.sql
+      - name: Apply message-view permission migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_grant_own_message_views_select.sql
+      - name: Apply recipient-snapshot lockdown migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_lock_down_message_view_recipients.sql
+      - name: Apply calling schema
+        run: psql -v ON_ERROR_STOP=1 -f supabase/calls.sql
+      - name: Run synthetic two-account authorization tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/disappearing_messages.sql
