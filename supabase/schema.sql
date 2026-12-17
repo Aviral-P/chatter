@@ -263,7 +263,7 @@ do $$ begin
   if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_pins') then
     alter publication supabase_realtime add table public.message_pins;
   end if;
-end $;
+end $$;
 
 grant execute on function public.search_profiles(text) to authenticated;
 grant execute on function public.get_or_create_dm(uuid) to authenticated;
