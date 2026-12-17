@@ -413,6 +413,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
           return;
         }
         callRef.current = row;
+        inboxProcessingRef.current.delete(row.id);
         setCall(row);
         setIncoming(true);
         incomingRef.current = true;
@@ -502,15 +503,17 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     const row = callRef.current;
     if (!row || !incoming) return;
     setError("");
+    let accepted = false;
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: row.kind === "video" });
       localRef.current = media;
       setLocalStream(media);
-      const { data: accepted, error: updateError } = await requireSupabase().from("calls")
+      const { data, error: updateError } = await requireSupabase().from("calls")
         .update({ status: "accepted", updated_at: new Date().toISOString() })
         .eq("id", row.id).eq("callee_id", userId).eq("status", "ringing").select("id").maybeSingle();
       if (updateError) throw updateError;
-      if (!accepted) throw new Error("This call is no longer available.");
+      if (!data) throw new Error("This call is no longer available.");
+      accepted = true;
       if (ringTimerRef.current !== null) window.clearTimeout(ringTimerRef.current);
       setIncoming(false);
       incomingRef.current = false;
@@ -522,26 +525,44 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       localRef.current?.getTracks().forEach(track => track.stop());
       localRef.current = null;
       setLocalStream(null);
+      // If the database accepted the call but signaling failed, don't leave a
+      // half-open call on either device. Permission failures before acceptance
+      // keep the incoming prompt available so the user can retry.
+      if (accepted) {
+        try {
+          await requireSupabase().from("calls").update({ status: "ended", updated_at: new Date().toISOString() })
+            .eq("id", row.id).eq("callee_id", userId).eq("status", "accepted");
+          await sendSignal("call-ended", {});
+        } catch { /* the other participant may already be offline */ }
+        disposeMedia();
+      }
     }
   }
 
   async function declineCall() {
     const row = callRef.current;
-    if (row) {
-      await requireSupabase().from("calls").update({ status: "declined", updated_at: new Date().toISOString() }).eq("id", row.id).eq("callee_id", userId);
-      try { await sendSignal("call-declined", {}); } catch { /* remote may already have disconnected */ }
+    try {
+      if (row) {
+        await requireSupabase().from("calls").update({ status: "declined", updated_at: new Date().toISOString() })
+          .eq("id", row.id).eq("callee_id", userId).eq("status", "ringing");
+        try { await sendSignal("call-declined", {}); } catch { /* remote may already have disconnected */ }
+      }
+    } finally {
+      disposeMedia();
     }
-    disposeMedia();
   }
 
   async function hangup() {
     const row = callRef.current;
-    if (row) {
-      await requireSupabase().from("calls").update({ status: "ended", updated_at: new Date().toISOString() })
-        .eq("id", row.id).or(`caller_id.eq.${userId},callee_id.eq.${userId}`);
-      try { await sendSignal("call-ended", {}); } catch { /* remote may already have disconnected */ }
+    try {
+      if (row) {
+        await requireSupabase().from("calls").update({ status: "ended", updated_at: new Date().toISOString() })
+          .eq("id", row.id).or(`caller_id.eq.${userId},callee_id.eq.${userId}`);
+        try { await sendSignal("call-ended", {}); } catch { /* remote may already have disconnected */ }
+      }
+    } finally {
+      disposeMedia();
     }
-    disposeMedia();
   }
 
   function toggleMute() {
