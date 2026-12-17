@@ -64,6 +64,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_grant_own_message_views_select.sql
       - name: Apply recipient-snapshot lockdown migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_lock_down_message_view_recipients.sql
+      - name: Enable message and member realtime publication
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261217_enable_message_and_member_realtime.sql
       - name: Apply calling schema
         run: psql -v ON_ERROR_STOP=1 -f supabase/calls.sql
       - name: Run synthetic two-account authorization tests
