@@ -190,6 +190,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   const elapsedTimerRef = useRef<number | null>(null);
   const offerStartedRef = useRef(false);
   const busyRef = useRef(false);
+  const inboxProcessingRef = useRef(new Set<string>());
 
   useEffect(() => {
     setSlot(document.getElementById("oye-call-control-slot"));
@@ -388,11 +389,15 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     }, async ({ new: inserted }: any) => {
       const row = inserted as CallRow;
       if (row.status !== "ringing" || row.callee_id !== userId) return;
+      // Postgres Changes can replay an INSERT during reconnects. A replay of
+      // the same call is not a second call and must never mark the active row missed.
+      if (callRef.current?.id === row.id || inboxProcessingRef.current.has(row.id)) return;
       if (callRef.current || busyRef.current) {
         await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
         return;
       }
       busyRef.current = true;
+      inboxProcessingRef.current.add(row.id);
       try {
         await subscribeToCall(row);
         // The caller can cancel or time out while this recipient is joining the
@@ -424,7 +429,9 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       } catch (subscribeError) {
         console.error("Incoming call setup failed", subscribeError);
         await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
-        busyRef.current = false;
+        inboxProcessingRef.current.delete(row.id);
+        // A failed setup may already have opened the private signaling channel.
+        disposeMedia();
       }
     }).subscribe((state: string, error?: Error) => {
       console.info("[Oye Sun calling] inbox subscription:", state, error || "");
