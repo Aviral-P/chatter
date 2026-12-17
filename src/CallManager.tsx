@@ -191,6 +191,11 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   const offerStartedRef = useRef(false);
   const busyRef = useRef(false);
   const inboxProcessingRef = useRef(new Set<string>());
+  const recoveryTimerRef = useRef<number | null>(null);
+  const recoveryDeadlineRef = useRef<number | null>(null);
+  const restartInFlightRef = useRef(false);
+  const restartAttemptsRef = useRef(0);
+  const recoveryActiveRef = useRef(false);
 
   useEffect(() => {
     setSlot(document.getElementById("oye-call-control-slot"));
@@ -199,8 +204,12 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   const clearTimers = useCallback(() => {
     if (ringTimerRef.current !== null) window.clearTimeout(ringTimerRef.current);
     if (elapsedTimerRef.current !== null) window.clearInterval(elapsedTimerRef.current);
+    if (recoveryTimerRef.current !== null) window.clearTimeout(recoveryTimerRef.current);
+    if (recoveryDeadlineRef.current !== null) window.clearTimeout(recoveryDeadlineRef.current);
     ringTimerRef.current = null;
     elapsedTimerRef.current = null;
+    recoveryTimerRef.current = null;
+    recoveryDeadlineRef.current = null;
   }, []);
 
   const disposeMedia = useCallback(() => {
@@ -230,6 +239,9 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     setDisplayName("");
     candidatesRef.current = [];
     offerStartedRef.current = false;
+    restartInFlightRef.current = false;
+    restartAttemptsRef.current = 0;
+    recoveryActiveRef.current = false;
     busyRef.current = false;
     callRef.current = null;
   }, [clearTimers]);
@@ -262,6 +274,47 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     }
   }, []);
 
+  const requestIceRecovery = useCallback(() => {
+    if (!callRef.current || incomingRef.current || restartInFlightRef.current) {
+      if (callRef.current && incomingRef.current) {
+        void sendSignal("ice-restart-request", {}).catch(signalError => console.warn("Could not request ICE recovery", signalError));
+      }
+      return;
+    }
+    if (recoveryTimerRef.current !== null) return;
+    recoveryActiveRef.current = true;
+    setStatus("Reconnecting…");
+    recoveryTimerRef.current = window.setTimeout(() => {
+      recoveryTimerRef.current = null;
+      const pc = pcRef.current;
+      if (!pc || pc.connectionState === "connected") return;
+      if (restartAttemptsRef.current >= 3) {
+        setStatus("Unable to reconnect. Check your network and try again.");
+        return;
+      }
+      restartAttemptsRef.current += 1;
+      restartInFlightRef.current = true;
+      void (async () => {
+        try {
+          const offer = await pc.createOffer({ iceRestart: true });
+          await pc.setLocalDescription(offer);
+          await sendSignal("webrtc-offer", { offer, iceRestart: true });
+          if (recoveryDeadlineRef.current !== null) window.clearTimeout(recoveryDeadlineRef.current);
+          recoveryDeadlineRef.current = window.setTimeout(() => {
+            recoveryDeadlineRef.current = null;
+            restartInFlightRef.current = false;
+            if (pcRef.current === pc && pc.connectionState !== "connected") requestIceRecovery();
+          }, 8000);
+        } catch (restartError) {
+          restartInFlightRef.current = false;
+          console.warn("ICE restart attempt failed", restartError);
+          if (restartAttemptsRef.current < 3) requestIceRecovery();
+          else setStatus("Unable to reconnect. Check your network and try again.");
+        }
+      })();
+    }, restartAttemptsRef.current === 0 ? 2500 : 1500);
+  }, [sendSignal]);
+
   const createPeer = useCallback((stream: MediaStream) => {
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
@@ -280,14 +333,24 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       if (event.candidate) void sendSignal("ice-candidate", { candidate: event.candidate.toJSON() }).catch(signalError => console.warn(signalError));
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "connected") startElapsedTimer();
-      else if (pc.connectionState === "connecting") setStatus("Connecting…");
-      else if (pc.connectionState === "disconnected") setStatus("Connection interrupted…");
-      else if (pc.connectionState === "failed") setStatus("Connection failed. Check your network and TURN configuration.");
+      if (pc.connectionState === "connected") {
+        restartInFlightRef.current = false;
+        restartAttemptsRef.current = 0;
+        recoveryActiveRef.current = false;
+        if (recoveryTimerRef.current !== null) window.clearTimeout(recoveryTimerRef.current);
+        if (recoveryDeadlineRef.current !== null) window.clearTimeout(recoveryDeadlineRef.current);
+        recoveryTimerRef.current = null;
+        recoveryDeadlineRef.current = null;
+        startElapsedTimer();
+      } else if (pc.connectionState === "connecting") {
+        setStatus(recoveryActiveRef.current ? "Reconnecting…" : "Connecting…");
+      } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
+        requestIceRecovery();
+      }
     };
     pcRef.current = pc;
     return pc;
-  }, [sendSignal, startElapsedTimer]);
+  }, [sendSignal, startElapsedTimer, requestIceRecovery]);
 
   const createOfferOnce = useCallback(async () => {
     if (offerStartedRef.current) return;
@@ -315,14 +378,23 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       .on("broadcast", { event: "call-accepted" }, ({ payload }: any) => {
         if (payload?.from === row.callee_id && row.caller_id === userId) void createOfferOnce();
       })
+      .on("broadcast", { event: "ice-restart-request" }, ({ payload }: any) => {
+        if (payload?.from === row.callee_id && row.caller_id === userId) requestIceRecovery();
+      })
       .on("broadcast", { event: "webrtc-offer" }, async ({ payload }: any) => {
         if (payload?.from === row.caller_id && row.callee_id === userId && payload?.offer && pcRef.current) {
           try {
-            await pcRef.current.setRemoteDescription(payload.offer);
+            const peer = pcRef.current;
+            await peer.setRemoteDescription(payload.offer);
             await flushCandidates();
-            const answer = await pcRef.current.createAnswer();
-            await pcRef.current.setLocalDescription(answer);
+            const answer = await peer.createAnswer();
+            await peer.setLocalDescription(answer);
             await sendSignal("webrtc-answer", { answer });
+            if (payload.iceRestart) {
+              restartInFlightRef.current = false;
+              recoveryActiveRef.current = true;
+              setStatus("Reconnecting…");
+            }
           } catch (offerError) {
             setError(offerError instanceof Error ? offerError.message : "Could not answer the call.");
           }
@@ -333,6 +405,9 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
           try {
             await pcRef.current.setRemoteDescription(payload.answer);
             await flushCandidates();
+            restartInFlightRef.current = false;
+            if (recoveryDeadlineRef.current !== null) window.clearTimeout(recoveryDeadlineRef.current);
+            recoveryDeadlineRef.current = null;
           } catch (answerError) { console.warn("Could not apply answer", answerError); }
         }
       })
@@ -372,7 +447,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       throw subscribeError;
     }
     channelRef.current = channel;
-  }, [userId, createOfferOnce, flushCandidates, sendSignal, disposeMedia, showCallNotice, displayName, peerName]);
+  }, [userId, createOfferOnce, flushCandidates, sendSignal, disposeMedia, showCallNotice, displayName, peerName, requestIceRecovery]);
 
   useEffect(() => {
     if (!userId) return;
@@ -441,6 +516,17 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     });
     return () => { void client.removeChannel(inbox); };
   }, [userId, subscribeToCall, sendSignal, disposeMedia, showCallNotice]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (callRef.current && !incomingRef.current && pcRef.current?.connectionState !== "connected") requestIceRecovery();
+      else if (callRef.current && incomingRef.current) {
+        void sendSignal("ice-restart-request", {}).catch(() => {});
+      }
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [requestIceRecovery, sendSignal]);
 
   useEffect(() => () => {
     clearTimers();
