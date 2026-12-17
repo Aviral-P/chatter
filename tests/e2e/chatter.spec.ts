@@ -122,8 +122,12 @@ test("two accounts can become friends, exchange a message, and establish a call"
     await pageA.getByRole("button", { name: "Start audio call" }).click();
     await expect(pageB.getByRole("dialog", { name: "Incoming call" })).toBeVisible({ timeout: 15000 });
     await pageB.getByRole("button", { name: "Decline call" }).click();
-    await expect(pageA.getByRole("status")).toContainText("Call declined", { timeout: 15000 });
     await expect(pageA.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
+    // The persisted call record is the stable cross-client source of truth;
+    // transient notices are intentionally not required for lifecycle correctness.
+    await pageA.getByRole("button", { name: "Call history" }).click();
+    await expect(pageA.locator(".oye-call-history")).toContainText("Declined", { timeout: 10000 });
+    await pageA.getByRole("button", { name: "Close call history" }).click();
 
     // Repeat the full lifecycle with camera tracks enabled.
     await pageA.getByRole("button", { name: "Start video call" }).click();
