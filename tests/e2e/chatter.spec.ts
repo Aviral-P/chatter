@@ -116,6 +116,13 @@ test("two accounts can become friends, exchange a message, and establish a call"
     await expect(pageA.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
     await expect(pageB.getByRole("dialog", { name: "Incoming call" })).toHaveCount(0, { timeout: 10000 });
 
+    // A declined incoming call should notify the caller.
+    await pageA.getByRole("button", { name: "Start audio call" }).click();
+    await expect(pageB.getByRole("dialog", { name: "Incoming call" })).toBeVisible({ timeout: 15000 });
+    await pageB.getByRole("button", { name: "Decline call" }).click();
+    await expect(pageA.getByRole("status")).toContainText("Call declined", { timeout: 15000 });
+    await expect(pageA.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
+
     // Repeat the full lifecycle with camera tracks enabled.
     await pageA.getByRole("button", { name: "Start video call" }).click();
     await expect(pageA.getByRole("dialog", { name: "Call" })).toBeVisible({ timeout: 15000 });
