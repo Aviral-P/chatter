@@ -7,7 +7,7 @@ test("Chatter renders its login screen and validates input", async ({ page }) =>
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Wapas aa gaye?" })).toBeVisible();
   await expect(page.getByLabel("Email")).toBeVisible();
-  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.locator('input[name="password"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Andar aao" })).toBeVisible();
 
   await page.getByRole("button", { name: "Account banao" }).click();
@@ -32,7 +32,7 @@ test("test accounts can authenticate when CI credentials are configured", async 
     const password = process.env[`TEST_USER_${suffix}_PASSWORD`]!;
     await page.goto("/");
     await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
+    await page.locator('input[name="password"]').fill(password);
     await page.getByRole("button", { name: "Andar aao" }).click();
     await expect(page.getByLabel("Email")).toHaveCount(0, { timeout: 20000 });
     await expect(page.getByText(/chats|friends/i).first()).toBeVisible({ timeout: 20000 });
