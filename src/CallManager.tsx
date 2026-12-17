@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, Video, Volume2, VolumeX
+  Camera, CameraOff, History, Mic, MicOff, Phone, PhoneOff, Video, Volume2, VolumeX, X
 } from "lucide-react";
 import { requireSupabase } from "./lib/supabase";
 import "./calling.css";
@@ -173,6 +173,10 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   const [speakerMuted, setSpeakerMuted] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyRows, setHistoryRows] = useState<CallRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
 
   const callRef = useRef<CallRow | null>(null);
   const incomingRef = useRef(false);
@@ -512,13 +516,39 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     setSpeakerMuted(value => !value);
   }
 
+  async function openCallHistory() {
+    if (!conversationId) return;
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    setHistoryError("");
+    const { data, error: queryError } = await requireSupabase().from("calls")
+      .select("id,conversation_id,caller_id,callee_id,kind,status,created_at")
+      .eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(30);
+    if (queryError) setHistoryError("Could not load call history. Please try again.");
+    else setHistoryRows((data || []) as CallRow[]);
+    setHistoryLoading(false);
+  }
+
   const controls = enabled && slot ? createPortal(<div className="oye-call-buttons">
     <button type="button" className="icon-button" title="Audio call" aria-label="Start audio call" disabled={!!call} onClick={() => void startCall("audio")}><Phone size={18} /></button>
     <button type="button" className="icon-button" title="Video call" aria-label="Start video call" disabled={!!call} onClick={() => void startCall("video")}><Video size={18} /></button>
+    <button type="button" className="icon-button" title="Call history" aria-label="Call history" onClick={() => void openCallHistory()}><History size={18} /></button>
   </div>, slot) : null;
 
   return <>
     {controls}
+    {historyOpen && <div className="oye-call-history-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setHistoryOpen(false); }}>
+      <section className="oye-call-history" role="dialog" aria-modal="true" aria-label="Call history">
+        <header><div><span className="oye-call-kicker">RECENT ACTIVITY</span><h2>Call history</h2><p>{peerName || "This conversation"}</p></div><button type="button" aria-label="Close call history" onClick={() => setHistoryOpen(false)}><X size={19} /></button></header>
+        {historyLoading ? <p className="oye-call-history-empty">Loading call history…</p> : historyError ? <p className="oye-call-history-error" role="alert">{historyError}</p> : historyRows.length === 0 ? <p className="oye-call-history-empty">No calls yet. Your calls will show up here.</p> : <ul>{historyRows.map(row => {
+          const missed = row.status === "missed";
+          const declined = row.status === "declined";
+          const outgoing = row.caller_id === userId;
+          const label = missed ? (outgoing ? "No answer" : "Missed call") : declined ? (outgoing ? "Declined" : "You declined") : row.status === "ended" || row.status === "accepted" ? "Call ended" : "Call not completed";
+          return <li key={row.id}><span className={`oye-call-history-icon ${missed || declined ? "is-missed" : ""}`}>{row.kind === "video" ? <Video size={17} /> : <Phone size={17} />}</span><div className="oye-call-history-detail"><strong>{label}</strong><span>{outgoing ? "Outgoing" : "Incoming"} · {row.kind === "video" ? "Video" : "Audio"}</span></div><time>{new Date(row.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</time></li>;
+        })}</ul>}
+      </section>
+    </div>}
     {call && <CallOverlay
       call={call} incoming={incoming} peerName={displayName || peerName || "Your friend"}
       status={status} elapsed={elapsed} localStream={localStream} remoteStream={remoteStream}
