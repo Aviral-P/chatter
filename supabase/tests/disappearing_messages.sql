@@ -63,7 +63,7 @@ reset role;
 -- conversation shared with the caller. New call rows must begin as ringing.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
-do $
+do $$
 begin
   insert into public.calls(conversation_id,caller_id,callee_id,kind,status)
   values ('10000000-0000-0000-0000-000000000001',
@@ -89,7 +89,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end $;
+end $$;
 reset role;
 
 -- Alice sees only Alice's row; she cannot read Bob's view metadata.
