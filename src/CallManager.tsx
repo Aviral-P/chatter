@@ -403,7 +403,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
           .eq("id", row.id)
           .maybeSingle();
         if (latestCallError) throw latestCallError;
-        if (latestCall?.status !== "ringing") {
+        if (latestCall && latestCall.status !== "ringing") {
           disposeMedia();
           return;
         }
