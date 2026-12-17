@@ -1265,7 +1265,8 @@ export default function App() {
             <button type="button" className="icon-button" title="Close search" aria-label="Close search" onClick={() => { setMessageSearchOpen(false); setMessageSearchQuery(""); }}><X size={16} /></button>
           </div>}
           {pinnedMessageIds.length > 0 && (() => { const pinned = messages.find(message => message.id === pinnedMessageIds[0]); return <button type="button" className="pinned-banner" onClick={() => pinned && jumpToMessage(pinned.id)}><span><Pin size={15} /> Pinned message</span><b>{pinned ? (pinned.deleted_for_everyone ? "This message was deleted" : pinned.content || (pinned.media_type?.startsWith("audio/") ? "Voice message" : pinned.media_url ? "Attachment" : "Message")) : "Pinned earlier in this conversation"}</b><small>{pinnedMessageIds.length} pinned</small></button>; })()}
-          <div className="messages-scroll" ref={messagesScrollRef}>\n            {hasOlderMessages && <div className="older-messages-control"><button type="button" className="button secondary small" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages ? "Loading older messages…" : "Load older messages"}</button></div>}
+          <div className="messages-scroll" ref={messagesScrollRef}>
+            {hasOlderMessages && <div className="older-messages-control"><button type="button" className="button secondary small" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages ? "Loading older messages…" : "Load older messages"}</button></div>}
             {messages.length === 0 ? <div className="empty-chat"><b>No messages yet</b><p>Send a message to get the conversation started.</p></div> : messages.map(m => {
               if (m.is_system) return <div className="message-system-notice" id={`message-${m.id}`} key={m.id}><span>{m.content}</span></div>;
                const mine = m.sender_id === userId;
