@@ -23,7 +23,8 @@ create policy "conversation members can initiate calls" on public.calls for inse
   with check (
     caller_id=auth.uid()
     and public.is_conversation_member(conversation_id)
-    and exists(select 1 from public.conversation_members cm where cm.conversation_id=conversation_id and cm.user_id=callee_id)
+    and exists(select 1 from public.conversation_members cm where cm.conversation_id=calls.conversation_id and cm.user_id=calls.callee_id)
+    and status='ringing'
     and exists(select 1 from public.conversations c where c.id=conversation_id and c.type='direct')
   );
 drop policy if exists "participants can update call status" on public.calls;
