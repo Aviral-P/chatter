@@ -8,7 +8,7 @@
 
 ## Executive result
 
-**STOP — security remediation required**
+**RLS hardening required — no direct client table grants observed**
 
 The live Supabase catalog reports **RLS disabled on `public.message_view_recipients`**. Supabase's database inventory flags this as critical: tables without RLS are exposed through the Supabase client roles (anon/authenticated). Do not expose this table through the client until access is designed and enforced.
 
@@ -53,4 +53,4 @@ Do not run this alone in production as a quick fix. It can break view-once/messa
 
 ## Verification boundary
 
-This was a read-only inventory. It did not run application tests, two-account tests, migrations, seeds, production HTTP probes, or production deployment changes. No requirement is marked DONE by this review.
+This review included read-only catalog/privilege/function inspection and a repository-only migration addition. It did not run application tests, two-account tests, migrations, seeds, production HTTP probes, or production deployment changes. No requirement is marked DONE by this review.
