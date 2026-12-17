@@ -177,6 +177,8 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
   const [historyRows, setHistoryRows] = useState<CallRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [callNotice, setCallNotice] = useState("");
+  const noticeTimerRef = useRef<number | null>(null);
 
   const callRef = useRef<CallRow | null>(null);
   const incomingRef = useRef(false);
@@ -230,6 +232,12 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     busyRef.current = false;
     callRef.current = null;
   }, [clearTimers]);
+
+  const showCallNotice = useCallback((message: string) => {
+    setCallNotice(message);
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setCallNotice(""), 6500);
+  }, []);
 
   const startElapsedTimer = useCallback(() => {
     if (elapsedTimerRef.current !== null) return;
@@ -357,7 +365,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       throw subscribeError;
     }
     channelRef.current = channel;
-  }, [userId, createOfferOnce, flushCandidates, sendSignal, disposeMedia]);
+  }, [userId, createOfferOnce, flushCandidates, sendSignal, disposeMedia, showCallNotice, displayName, peerName]);
 
   useEffect(() => {
     if (!userId) return;
@@ -405,7 +413,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       }
     });
     return () => { void client.removeChannel(inbox); };
-  }, [userId, subscribeToCall, sendSignal, disposeMedia]);
+  }, [userId, subscribeToCall, sendSignal, disposeMedia, showCallNotice]);
 
   useEffect(() => () => {
     clearTimers();
