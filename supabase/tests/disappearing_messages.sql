@@ -3,7 +3,8 @@
 -- Synthetic accounts and a direct conversation. No production data is used.
 insert into auth.users(id,email,raw_user_meta_data) values
  ('00000000-0000-0000-0000-000000000001','alice@example.test','{"username":"alice_ci","display_name":"Alice"}'),
- ('00000000-0000-0000-0000-000000000002','bob@example.test','{"username":"bob_ci","display_name":"Bob"}');
+ ('00000000-0000-0000-0000-000000000002','bob@example.test','{"username":"bob_ci","display_name":"Bob"}'),
+ ('00000000-0000-0000-0000-000000000003','charlie@example.test','{"username":"charlie_ci","display_name":"Charlie"}');
 
 insert into public.conversations(id,type,created_by)
 values ('10000000-0000-0000-0000-000000000001','direct','00000000-0000-0000-0000-000000000001');
@@ -12,6 +13,14 @@ insert into public.conversation_members(conversation_id,user_id)
 values
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001'),
  ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002');
+
+-- A second direct conversation contains Alice and Charlie, but not Bob.
+insert into public.conversations(id,type,created_by)
+values ('10000000-0000-0000-0000-000000000002','direct','00000000-0000-0000-0000-000000000001');
+insert into public.conversation_members(conversation_id,user_id)
+values
+ ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001'),
+ ('10000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003');
 
 insert into public.messages(id,conversation_id,sender_id,content)
 values ('20000000-0000-0000-0000-000000000001',
@@ -48,6 +57,39 @@ begin
     raise exception 'authenticated unexpectedly has SELECT on internal recipient snapshots';
   end if;
 end $$;
+reset role;
+
+-- Call initiation must bind the callee to the exact conversation, not any
+-- conversation shared with the caller. New call rows must begin as ringing.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $
+begin
+  insert into public.calls(conversation_id,caller_id,callee_id,kind,status)
+  values ('10000000-0000-0000-0000-000000000001',
+          '00000000-0000-0000-0000-000000000001',
+          '00000000-0000-0000-0000-000000000002','audio','ringing');
+
+  begin
+    insert into public.calls(conversation_id,caller_id,callee_id,kind,status)
+    values ('10000000-0000-0000-0000-000000000002',
+            '00000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002','audio','ringing');
+    raise exception 'call to a non-member of this conversation unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.calls(conversation_id,caller_id,callee_id,kind,status)
+    values ('10000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000001',
+            '00000000-0000-0000-0000-000000000002','audio','accepted');
+    raise exception 'call insert with non-ringing status unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+end $;
 reset role;
 
 -- Alice sees only Alice's row; she cannot read Bob's view metadata.
