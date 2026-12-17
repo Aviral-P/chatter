@@ -79,11 +79,11 @@ test("two accounts can become friends, exchange a message, and establish a call"
       await request.first().getByRole("button", { name: "Accept" }).click();
       await expect(pageB.getByText("Friend request accepted.")).toBeVisible();
     }
-    await pageB.getByRole("button", { name: "Apne log" }).click();
+    await pageB.getByRole("button", { name: "Apne log", exact: true }).click();
     await expect(pageB.locator(".friend-row")).toContainText(/./);
 
     // A opens a direct conversation and sends a unique message.
-    await pageA.getByRole("button", { name: "Apne log" }).click();
+    await pageA.getByRole("button", { name: "Apne log", exact: true }).click();
     const friendRowA = pageA.locator(".friend-row").filter({ has: pageA.getByRole("button", { name: "Message" }) });
     if (!(await friendRowA.count())) {
       await pageA.getByRole("button", { name: "Gappe" }).click();
