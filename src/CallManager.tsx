@@ -204,6 +204,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
 
   const disposeMedia = useCallback(() => {
     clearTimers();
+    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
     if (channelRef.current) {
       void requireSupabase().removeChannel(channelRef.current);
       channelRef.current = null;
@@ -344,10 +345,16 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         }
       })
       .on("broadcast", { event: "call-declined" }, ({ payload }: any) => {
-        if (payload?.from !== userId) { setStatus("Call declined"); disposeMedia(); }
+        if (payload?.from !== userId) { showCallNotice("Call declined"); disposeMedia(); }
+      })
+      .on("broadcast", { event: "call-missed" }, ({ payload }: any) => {
+        if (payload?.from === row.callee_id && row.caller_id === userId) {
+          showCallNotice(`No answer from ${peerName || "your friend"}`);
+          disposeMedia();
+        }
       })
       .on("broadcast", { event: "call-ended" }, ({ payload }: any) => {
-        if (payload?.from !== userId) { setStatus("Call ended"); disposeMedia(); }
+        if (payload?.from !== userId) { showCallNotice("Call ended"); disposeMedia(); }
       })
       .on("broadcast", { event: "call-busy" }, ({ payload }: any) => {
         if (payload?.from === row.callee_id && row.caller_id === userId) { setError("They're already on another call."); }
@@ -398,7 +405,8 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         ringTimerRef.current = window.setTimeout(async () => {
           if (callRef.current?.id !== row.id || !incomingRef.current) return;
           await client.from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
-          try { await sendSignal("call-ended", {}); } catch { /* caller may have disconnected */ }
+          showCallNotice(`Missed ${row.kind} call from ${data?.display_name || data?.username || "your friend"}`);
+          try { await sendSignal("call-missed", {}); } catch { /* caller may have disconnected */ }
           disposeMedia();
         }, 45000);
       } catch (subscribeError) {
@@ -450,7 +458,8 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         ringTimerRef.current = window.setTimeout(async () => {
           if (callRef.current?.id !== row.id || elapsedTimerRef.current !== null) return;
           await requireSupabase().from("calls").update({ status: "missed", updated_at: new Date().toISOString() }).eq("id", row.id);
-          await sendSignal("call-ended", {});
+          showCallNotice(`No answer from ${peerName || "your friend"}`);
+          try { await sendSignal("call-missed", {}); } catch { /* callee may have disconnected */ }
           disposeMedia();
         }, 45000);
       }
@@ -564,6 +573,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
         })}</ul>}
       </section>
     </div>}
+    {callNotice && <div className="oye-call-notice" role="status" aria-live="polite">{callNotice}<button type="button" aria-label="Dismiss call notification" onClick={() => setCallNotice("")}>×</button></div>}
     {call && <CallOverlay
       call={call} incoming={incoming} peerName={displayName || peerName || "Your friend"}
       status={status} elapsed={elapsed} localStream={localStream} remoteStream={remoteStream}
