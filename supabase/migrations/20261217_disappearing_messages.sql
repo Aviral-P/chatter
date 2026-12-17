@@ -283,6 +283,79 @@ create trigger apply_shorter_retention
 after update of mode on public.conversation_disappearing_settings
 for each row execute function public.apply_shorter_retention_immediately();
 
+
+create or replace function public.cleanup_expired_messages()
+returns integer
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_deleted integer;
+begin
+  with ready as (
+    select m.id
+    from public.messages m
+    where m.deleted_for_everyone = false
+      and public.message_expiry_ready(m.id)
+    for update of m skip locked
+  )
+  update public.messages m
+  set reply_to_id = null
+  where m.reply_to_id in (select id from ready);
+
+  with ready as (
+    select m.id from public.messages m
+    where m.deleted_for_everyone = false
+      and public.message_expiry_ready(m.id)
+  )
+  update public.messages m
+  set forwarded_from = null
+  where m.forwarded_from in (select id from ready);
+
+  with ready as (
+    select m.id from public.messages m
+    where m.deleted_for_everyone = false
+      and public.message_expiry_ready(m.id)
+  )
+  delete from public.message_pins p
+  using ready r
+  where p.message_id = r.id;
+
+  with ready as (
+    select m.id from public.messages m
+    where m.deleted_for_everyone = false
+      and public.message_expiry_ready(m.id)
+  )
+  delete from public.message_reactions x
+  using ready r
+  where x.message_id = r.id;
+
+  with ready as (
+    select m.id from public.messages m
+    where m.deleted_for_everyone = false
+      and public.message_expiry_ready(m.id)
+  )
+  delete from public.message_hidden h
+  using ready r
+  where h.message_id = r.id;
+
+  with ready as (
+    select m.id from public.messages m
+    where m.deleted_for_everyone = false
+      and public.message_expiry_ready(m.id)
+  )
+  delete from public.messages m
+  using ready r
+  where m.id = r.id;
+
+  get diagnostics v_deleted = row_count;
+  return v_deleted;
+end
+$function$;
+
+revoke all on function public.cleanup_expired_messages() from public, anon, authenticated;
+
 -- Match the observed callable surface: authenticated clients may call the
 -- three user-facing RPCs. The expiry predicate and trigger functions remain
 -- unavailable as direct RPCs.
