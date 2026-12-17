@@ -205,7 +205,6 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
 
   const disposeMedia = useCallback(() => {
     clearTimers();
-    if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current);
     if (channelRef.current) {
       void requireSupabase().removeChannel(channelRef.current);
       channelRef.current = null;
