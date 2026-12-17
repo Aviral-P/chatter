@@ -257,8 +257,15 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
     pc.ontrack = event => {
-      const incomingStream = event.streams[0];
-      if (incomingStream) setRemoteStream(incomingStream);
+      // Build a fresh stream snapshot for each arriving track. Some browsers deliver
+      // audio and video in separate ontrack events while reusing the same MediaStream.
+      const incomingTracks = event.streams[0]?.getTracks() || [event.track];
+      setRemoteStream(previous => {
+        const tracks = new Map((previous?.getTracks() || []).map(track => [track.id, track]));
+        for (const track of incomingTracks) tracks.set(track.id, track);
+        tracks.set(event.track.id, event.track);
+        return new MediaStream([...tracks.values()]);
+      });
     };
     pc.onicecandidate = event => {
       if (event.candidate) void sendSignal("ice-candidate", { candidate: event.candidate.toJSON() }).catch(signalError => console.warn(signalError));
