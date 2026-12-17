@@ -395,6 +395,18 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       busyRef.current = true;
       try {
         await subscribeToCall(row);
+        // The caller can cancel or time out while this recipient is joining the
+        // private signaling channel. Re-check the row before showing a stale ring UI.
+        const { data: latestCall, error: latestCallError } = await client
+          .from("calls")
+          .select("status")
+          .eq("id", row.id)
+          .maybeSingle();
+        if (latestCallError) throw latestCallError;
+        if (latestCall?.status !== "ringing") {
+          disposeMedia();
+          return;
+        }
         callRef.current = row;
         setCall(row);
         setIncoming(true);
