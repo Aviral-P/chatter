@@ -13,6 +13,11 @@
 
 begin;
 
+-- The live system-message RPC writes this flag; the checked-in base schema
+-- currently omits it, so add it here for a reproducible clean install.
+alter table public.messages
+  add column if not exists is_system boolean not null default false;
+
 create table if not exists public.conversation_disappearing_settings (
   conversation_id uuid primary key
     references public.conversations(id) on delete cascade,
