@@ -1,11 +1,11 @@
 name: Build and database checks
 concurrency:
-  group: chatter-ci-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: chatter-ci-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 on:
   push:
     branches:
-      - "**"
+      - main
   pull_request:
     branches:
       - main
@@ -109,7 +109,7 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       VITE_SUPABASE_URL: https://mvsjcplzwhngoltrrrgq.supabase.co
-      VITE_SUPABASE_ANON_KEY: sb_publishable_R0BRI-8dHg8KUJ_ooXbzpw_zMfGI1Ej
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.TEST_SUPABASE_ANON_KEY }}
       CI: "true"
       TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
       TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}
