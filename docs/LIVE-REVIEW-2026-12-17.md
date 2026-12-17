@@ -8,7 +8,7 @@
 
 ## Executive result
 
-<badge>STOP — security remediation required</badge>
+**STOP — security remediation required**
 
 The live Supabase catalog reports **RLS disabled on `public.message_view_recipients`**. Supabase's database inventory flags this as critical: tables without RLS are exposed through the Supabase client roles (anon/authenticated). Do not expose this table through the client until access is designed and enforced.
 
