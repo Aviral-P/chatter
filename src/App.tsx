@@ -1213,7 +1213,6 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><img className="brand-mark-art" src="/oye-sun-mark.svg" alt="" /><span>Oye Sun!</span></div>
-      <div className="topbar-tag">Apne log. Apni baatein.</div>
       <div className="topbar-actions">
         <button className="theme-toggle" type="button" onClick={() => setTheme(value => value === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}<span>{theme === "dark" ? "Light" : "Dark"}</span></button>
         <button className="button secondary status-action" type="button" onClick={() => void openStatuses()} aria-label="Open Status"><Eye size={16} /><span>Status</span></button>
@@ -1224,7 +1223,7 @@ export default function App() {
     </header>
     <div className="workspace">
       <aside className={`sidebar ${mobileChat ? "mobile-hidden" : ""} ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
-        <div className="sidebar-intro"><div><span className="eyebrow">THE GOOD STUFF</span><h2>Apna adda<span>✳</span></h2><p>Gappe, apne log aur full time bakchodi.</p></div><button type="button" className="sidebar-add" onClick={() => setFriendOpen(true)} aria-label="Apne log dhoondo" title="Apne log dhoondo"><UserPlus size={17} /></button></div>
+        <div className="sidebar-intro"><div><h2>Apna adda</h2></div><button type="button" className="sidebar-add" onClick={() => setFriendOpen(true)} aria-label="Find people" title="Find people"><UserPlus size={17} /></button></div>
         <div className="search-wrap"><Search size={17} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Kisko dhoondhna hai?…" /></div>
         <nav className="tabs">
           <button className={tab === "chats" ? "selected" : ""} onClick={() => setTab("chats")}><MessageCircle size={16} /> Gappe</button>
@@ -1267,7 +1266,7 @@ export default function App() {
           </div>}
           {pinnedMessageIds.length > 0 && (() => { const pinned = messages.find(message => message.id === pinnedMessageIds[0]); return <button type="button" className="pinned-banner" onClick={() => pinned && jumpToMessage(pinned.id)}><span><Pin size={15} /> Pinned message</span><b>{pinned ? (pinned.deleted_for_everyone ? "This message was deleted" : pinned.content || (pinned.media_type?.startsWith("audio/") ? "Voice message" : pinned.media_url ? "Attachment" : "Message")) : "Pinned earlier in this conversation"}</b><small>{pinnedMessageIds.length} pinned</small></button>; })()}
           <div className="messages-scroll" ref={messagesScrollRef}>\n            {hasOlderMessages && <div className="older-messages-control"><button type="button" className="button secondary small" onClick={() => void loadOlderMessages()} disabled={loadingOlderMessages}>{loadingOlderMessages ? "Loading older messages…" : "Load older messages"}</button></div>}
-            {messages.length === 0 ? <div className="empty-chat"><span>✹</span><b>Crickets. Absolutely crickets.</b><p>Break the silence. Send the first “hey” 👋</p></div> : messages.map(m => {
+            {messages.length === 0 ? <div className="empty-chat"><b>No messages yet</b><p>Send a message to get the conversation started.</p></div> : messages.map(m => {
               if (m.is_system) return <div className="message-system-notice" id={`message-${m.id}`} key={m.id}><span>{m.content}</span></div>;
                const mine = m.sender_id === userId;
               const readMembers = memberReadAt.filter(member => member.user_id !== userId && member.last_read_at && new Date(member.last_read_at).getTime() >= new Date(m.created_at).getTime());
@@ -1327,9 +1326,8 @@ export default function App() {
               <input aria-label="Write a message" value={composer} onChange={e => handleComposerChange(e.target.value)} placeholder="Write something nice…" />
               <button className="send-button" disabled={busy || isRecording || (!composer.trim() && !file)}><Send size={17} /></button>
             </div>
-            <div className="composer-hint">Be kind. Your messages are for this conversation only.</div>
           </form>
-        </> : <div className="welcome-panel"><div className="welcome-icon"><img src="/oye-sun-mascot.svg" alt="" /></div><span className="eyebrow">THE CHAT ZONE</span><h2>It’s quiet in here.<br />Too quiet.</h2><p>Pick a pal on the left or recruit a new yapper. We believe in you.</p><button className="button primary" onClick={() => setFriendOpen(true)}><UserPlus size={16} /> Find your people</button></div>}
+        </> : <div className="welcome-panel"><div className="welcome-icon"><img src="/oye-sun-mascot.svg" alt="" /></div><h2>Select a conversation</h2><button className="button primary" onClick={() => setFriendOpen(true)}><UserPlus size={16} /> Find people</button></div>}
       </main>
     </div>
 
