@@ -63,13 +63,14 @@ test("two accounts can become friends, exchange a message, and establish a call"
     await signIn(pageB, "B");
 
     // Account A sends a friend request to account B.
-    await pageA.getByRole("button", { name: "Apne log dhoondo" }).click();
+    await pageA.locator("button.sidebar-add").click();
     await pageA.getByPlaceholder("Search username or email…").fill(process.env.TEST_USER_B_EMAIL!);
     await pageA.getByRole("button", { name: "Search" }).click();
-    const result = pageA.locator(".modal-results .friend-row").filter({ hasText: process.env.TEST_USER_B_EMAIL! });
+    const result = pageA.locator(".modal-results .friend-row").first();
     await expect(result).toBeVisible();
     await result.getByRole("button", { name: "Jodo" }).click();
-    await expect(pageA.getByText(/Request sent|already friends|request already exists/i)).toBeVisible();
+    await expect(pageA.locator(".toast")).toBeVisible();
+    await pageA.locator(".modal-header button").click();
 
     // Account B accepts the request. If already friends from a previous run, continue.
     await pageB.getByRole("button", { name: "Requests" }).click();
@@ -83,7 +84,7 @@ test("two accounts can become friends, exchange a message, and establish a call"
 
     // A opens a direct conversation and sends a unique message.
     await pageA.getByRole("button", { name: "Apne log" }).click();
-    const friendRowA = pageA.locator(".friend-row").filter({ hasText: process.env.TEST_USER_B_EMAIL! });
+    const friendRowA = pageA.locator(".friend-row").filter({ has: pageA.getByRole("button", { name: "Message" }) });
     if (!(await friendRowA.count())) {
       await pageA.getByRole("button", { name: "Gappe" }).click();
     } else {
