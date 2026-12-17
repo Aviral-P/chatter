@@ -147,6 +147,8 @@ function AudioMessagePlayer({ src, mine = false }: { src: string; mine?: boolean
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [audioLoading, setAudioLoading] = useState(true);
+  const [audioFailed, setAudioFailed] = useState(false);
   const formatTime = (value: number) => {
     if (!Number.isFinite(value)) return "0:00";
     const seconds = Math.max(0, Math.floor(value));
@@ -159,12 +161,12 @@ function AudioMessagePlayer({ src, mine = false }: { src: string; mine?: boolean
     else audio.pause();
   };
   return <div className={`audio-message-player ${mine ? "audio-message-mine" : ""}`}>
-    <audio ref={audioRef} src={src} preload="metadata" onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)} onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrent(0); }} />
+    <audio ref={audioRef} src={src} preload="metadata" onLoadStart={() => { setAudioLoading(true); setAudioFailed(false); }} onCanPlay={() => setAudioLoading(false)} onLoadedMetadata={e => { setDuration(e.currentTarget.duration || 0); setAudioLoading(false); }} onError={() => { setAudioLoading(false); setAudioFailed(true); }} onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrent(0); }} />
     <button type="button" className="audio-play-button" onClick={toggle} aria-label={playing ? "Pause voice message" : "Play voice message"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button>
     <div className="audio-track-wrap">
-      <div className="audio-wave" aria-hidden="true">{Array.from({length:  30}, (_, i) => <i key={i} style={{height: `${[9,15,22,13,27,17,11,24,15,29,18,12,22,16,26,10,20,28,14,22,12,25,17,9,21,15,27,12,19,14][i]}px`}} />)}</div>
+      <div className={`audio-wave ${audioLoading ? "audio-wave-loading" : ""}`} aria-hidden="true">{Array.from({length: 30}, (_, i) => <i key={i} className={duration > 0 && i / 30 <= current / duration ? "played" : ""} style={{height: `${[9,15,22,13,27,17,11,24,15,29,18,12,22,16,26,10,20,28,14,22,12,25,17,9,21,15,27,12,19,14][i]}px`}} />)}</div>
       <input className="audio-seek" aria-label="Seek voice message" type="range" min="0" max={duration || 1} step="0.1" value={Math.min(current, duration || 1)} onChange={e => { const value = Number(e.target.value); if (audioRef.current) audioRef.current.currentTime = value; setCurrent(value); }} />
-      <div className="audio-time"><span>{formatTime(current)}</span><span>{formatTime(duration)}</span></div>
+      <div className="audio-time"><span>{audioFailed ? "Unable to load audio" : audioLoading ? "Loading voice message…" : formatTime(current)}</span><span>{formatTime(duration)}</span></div>
     </div>
     <span className="audio-message-tag">VOICE</span>
   </div>;
