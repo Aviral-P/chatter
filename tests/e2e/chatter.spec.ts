@@ -129,6 +129,13 @@ test("two accounts can become friends, exchange a message, and establish a call"
     await pageA.getByRole("button", { name: "End call" }).click();
     await expect(pageA.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
     await expect(pageB.getByRole("dialog", { name: "Call" })).toHaveCount(0, { timeout: 10000 });
+
+    // Both completed calls should be available in the conversation call history.
+    await pageA.getByRole("button", { name: "Call history" }).click();
+    await expect(pageA.getByRole("dialog", { name: "Call history" })).toBeVisible();
+    await expect(pageA.locator(".oye-call-history li")).toHaveCount(2, { timeout: 10000 });
+    await expect(pageA.locator(".oye-call-history")).toContainText("Video");
+    await pageA.getByRole("button", { name: "Close call history" }).click();
   } finally {
     await contextA.close();
     await contextB.close();
