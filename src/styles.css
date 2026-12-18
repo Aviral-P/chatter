@@ -1379,3 +1379,73 @@ body{overflow:hidden}
 @keyframes audio-wave-pulse{from{opacity:.3;transform:scaleY(.55)}to{opacity:.9;transform:scaleY(1.08)}}
 @media(prefers-reduced-motion:reduce){.audio-wave-playing i,.audio-wave-loading i{animation:none}.audio-play-button{transition:none}}
 @media(max-width:520px){.audio-message-player{min-width:0;width:min(280px,68vw);gap:8px;padding:8px}.audio-play-button{width:34px;height:34px}.audio-message-tag{display:none}}
+
+
+/* Oye Sun! attachment surfaces — remove the legacy navy/purple media cards. */
+.attachment-preview-card,
+.forward-preview-card {
+  color: #20251f;
+  background: #fff4d6;
+  border: 2px solid #20251f;
+  border-radius: 17px;
+  box-shadow: 4px 4px 0 #20251f;
+}
+.attachment-preview-card {
+  padding: 13px 15px;
+  gap: 13px;
+}
+.attachment-preview-icon,
+.forward-preview-icon,
+.forwarded-context-icon {
+  background: #65dfbd;
+  color: #20251f;
+  border: 2px solid #20251f;
+  border-radius: 12px;
+  box-shadow: 2px 2px 0 #20251f;
+}
+.attachment-preview-copy > b,
+.forward-preview-content b,
+.forward-preview-main b,
+.forwarded-message-context b {
+  color: #20251f;
+}
+.attachment-preview-copy > small,
+.forward-preview-content small,
+.forward-preview-main small,
+.forward-preview-footnote,
+.forwarded-message-context small {
+  color: #59645a;
+}
+.attachment-preview-copy .audio-message-player {
+  background: #fff4d6;
+}
+.attachment-remove {
+  background: #ffd34f;
+  color: #20251f;
+  border: 2px solid #20251f;
+  border-radius: 11px;
+  box-shadow: 2px 2px 0 #20251f;
+}
+.attachment-remove:hover {
+  background: #ff9aad;
+  color: #20251f;
+}
+.forward-preview-heading {
+  color: #087f78;
+}
+.forwarded-message-context {
+  border: 1px solid #087f78;
+  background: #65dfbd;
+}
+.forward-preview-footnote {
+  border-top-color: #20251f33;
+}
+.composer-dragging {
+  outline-color: #087f78;
+  background: #65dfbd33;
+}
+.composer-dragging:after {
+  border-color: #087f78;
+  background: #fff4d6f2;
+  color: #20251f;
+}
