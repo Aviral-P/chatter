@@ -7,6 +7,7 @@ import {
 import { isSupabaseConfigured, requireSupabase, supabase } from "./lib/supabase";
 import type { Conversation, Friendship, Message, Profile } from "./types";
 import CallManager from "./CallManager";
+import { playAppSound, type AppSound } from "./lib/sounds";
 
 type Tab = "chats" | "friends" | "requests";
 type GroupMember = { user_id: string; display_name: string; username: string; avatar_url: string | null; role: "admin" | "member"; joined_at: string };
@@ -146,6 +147,8 @@ function AudioMessagePlayer({ src, mine = false }: { src: string; mine?: boolean
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [audioLoading, setAudioLoading] = useState(true);
+  const [audioFailed, setAudioFailed] = useState(false);
   const formatTime = (value: number) => {
     if (!Number.isFinite(value)) return "0:00";
     const seconds = Math.max(0, Math.floor(value));
@@ -158,12 +161,12 @@ function AudioMessagePlayer({ src, mine = false }: { src: string; mine?: boolean
     else audio.pause();
   };
   return <div className={`audio-message-player ${mine ? "audio-message-mine" : ""}`}>
-    <audio ref={audioRef} src={src} preload="metadata" onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)} onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrent(0); }} />
-    <button type="button" className="audio-play-button" onClick={toggle} aria-label={playing ? "Pause voice message" : "Play voice message"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button>
+    <audio ref={audioRef} src={src} preload="metadata" onLoadStart={() => { setAudioLoading(true); setAudioFailed(false); }} onCanPlay={() => setAudioLoading(false)} onLoadedMetadata={e => { setDuration(e.currentTarget.duration || 0); setAudioLoading(false); }} onError={() => { setAudioLoading(false); setAudioFailed(true); }} onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setCurrent(0); }} />
+    <button type="button" className="audio-play-button" onClick={toggle} disabled={audioLoading || audioFailed} aria-label={audioFailed ? "Voice message unavailable" : playing ? "Pause voice message" : "Play voice message"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button>
     <div className="audio-track-wrap">
-      <div className="audio-wave" aria-hidden="true">{Array.from({length:  30}, (_, i) => <i key={i} style={{height: `${[9,15,22,13,27,17,11,24,15,29,18,12,22,16,26,10,20,28,14,22,12,25,17,9,21,15,27,12,19,14][i]}px`}} />)}</div>
+      <div className={`audio-wave ${audioLoading ? "audio-wave-loading" : ""} ${playing ? "audio-wave-playing" : ""}`} aria-hidden="true">{Array.from({length: 30}, (_, i) => <i key={i} className={duration > 0 && i / 30 <= current / duration ? "played" : ""} style={{height: `${[9,15,22,13,27,17,11,24,15,29,18,12,22,16,26,10,20,28,14,22,12,25,17,9,21,15,27,12,19,14][i]}px`}} />)}</div>
       <input className="audio-seek" aria-label="Seek voice message" type="range" min="0" max={duration || 1} step="0.1" value={Math.min(current, duration || 1)} onChange={e => { const value = Number(e.target.value); if (audioRef.current) audioRef.current.currentTime = value; setCurrent(value); }} />
-      <div className="audio-time"><span>{formatTime(current)}</span><span>{formatTime(duration)}</span></div>
+      <div className="audio-time"><span>{audioFailed ? "Unable to load audio" : audioLoading ? "Loading voice message…" : formatTime(current)}</span><span>{formatTime(duration)}</span></div>
     </div>
     <span className="audio-message-tag">VOICE</span>
   </div>;
@@ -171,6 +174,22 @@ function AudioMessagePlayer({ src, mine = false }: { src: string; mine?: boolean
 
 export default function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => { try { return localStorage.getItem("chatter-theme") === "light" ? "light" : "dark"; } catch { return "dark"; } });
+  const [soundSettings, setSoundSettings] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("chatter-sounds") || "{}");
+      return { enabled: saved.enabled !== false, sent: saved.sent !== false, reactions: saved.reactions !== false, notifications: saved.notifications !== false };
+    } catch { return { enabled: true, sent: true, reactions: true, notifications: true }; }
+  });
+  const soundSettingsRef = useRef(soundSettings);
+  useEffect(() => {
+    soundSettingsRef.current = soundSettings;
+    try { localStorage.setItem("chatter-sounds", JSON.stringify(soundSettings)); } catch { /* storage may be unavailable */ }
+  }, [soundSettings]);
+  const playSound = (kind: AppSound) => {
+    const settings = soundSettingsRef.current;
+    const allowed = settings.enabled && (kind === "sent" ? settings.sent : kind === "reaction" ? settings.reactions : settings.notifications);
+    if (allowed) playAppSound(kind);
+  };
   const [sessionReady, setSessionReady] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -199,6 +218,7 @@ export default function App() {
   const [peopleQuery, setPeopleQuery] = useState("");
   const [composer, setComposer] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -600,10 +620,15 @@ export default function App() {
     const channel = client.channel(`user-updates-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, () => { loadFriends(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "conversation_members", filter: `user_id=eq.${userId}` }, () => { loadConversations(); })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => { loadConversations(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, payload => {
+        loadConversations();
+        const incoming = payload.new as { sender_id?: string; conversation_id?: string };
+        if (incoming.sender_id && incoming.sender_id !== userId &&
+            (document.visibilityState !== "visible" || active?.id !== incoming.conversation_id)) playSound("notification");
+      })
       .subscribe();
     return () => { void client.removeChannel(channel); };
-  }, [userId, loadFriends, loadConversations]);
+  }, [userId, active?.id, loadFriends, loadConversations]);
 
   useEffect(() => {
     viewedMessageIdsRef.current.clear();
@@ -655,7 +680,12 @@ export default function App() {
         viewedMessageIdsRef.current.clear();
       })
       .on("broadcast", { event: "read_receipt" }, () => { void refreshReadReceipts(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => { void loadMessages(active.id); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, payload => {
+        const reaction = (payload.new || payload.old) as { message_id?: string; user_id?: string } | undefined;
+        const targetMessage = messages.find(message => message.id === reaction?.message_id);
+        if (reaction?.user_id && reaction.user_id !== userId && targetMessage?.sender_id === userId) playSound("reaction");
+        void loadMessages(active.id);
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_pins", filter: `conversation_id=eq.${active.id}` }, () => { void loadPinnedMessages(active.id); })
       .on("postgres_changes", {
         event: "*", schema: "public", table: "messages",
@@ -1072,6 +1102,7 @@ export default function App() {
         conversation_id: active.id, sender_id: userId, content: composer.trim() || null, media_url, media_path, media_type, reply_to_id: replyTo?.id || null
       });
       if (error) throw error;
+      playSound("sent");
       sendTyping(false);
       setComposer(""); setReplyTo(null); setFile(null); if (fileRef.current) fileRef.current.value = "";
       await loadMessages(active.id); await loadConversations();
@@ -1124,6 +1155,7 @@ export default function App() {
       ? await client.from("message_reactions").delete().eq("message_id", message.id).eq("user_id", userId)
       : await client.from("message_reactions").upsert({ message_id: message.id, user_id: userId, emoji }, { onConflict: "message_id,user_id" });
     if (result.error) { notify(result.error.message); return; }
+    if (!alreadyReacted) playSound("reaction");
     setReactionPickerFor(null);
     await loadMessages(message.conversation_id);
   }
@@ -1287,7 +1319,7 @@ export default function App() {
                           <button type="button" className="button primary small" onClick={() => void saveEdit(m)} disabled={busy || !editDraft.trim()}>{busy ? "Saving…" : "Save"}</button>
                         </div>
                       </div> : <>
-                        {m.forwarded_from && <div className="forwarded-label"><Forward size={12} /> Forwarded</div>}
+                        {m.forwarded_from && <div className="forwarded-message-context"><span className="forwarded-context-icon"><Forward size={13} /></span><span><b>Forwarded message</b><small>Shared from another conversation</small></span></div>}
                         {m.reply_to_id && (() => { const original = messages.find(item => item.id === m.reply_to_id); return <div className="reply-quote"><b>{original ? (original.sender_id === userId ? "You" : original.sender?.display_name || "Message") : "Replied message"}</b><span>{original ? (original.deleted_for_everyone ? "This message was deleted" : original.content || (original.media_url ? "Attachment" : "Message")) : "Original message unavailable"}</span></div>; })()}
                         {m.deleted_for_everyone ? <i className="deleted">This message was deleted</i> : <>
                           {(m.signed_media_url || (!m.media_path ? m.media_url : null)) && (m.media_type?.startsWith("audio/") ? <AudioMessagePlayer src={m.signed_media_url || m.media_url || ""} mine={mine} /> : m.media_type?.startsWith("video/") ? <video controls src={m.signed_media_url || m.media_url || undefined} className="message-media" /> : <a href={m.signed_media_url || m.media_url || undefined} target="_blank" rel="noreferrer"><img src={m.signed_media_url || m.media_url || undefined} className="message-media" alt="Shared media" /></a>)}
@@ -1315,7 +1347,7 @@ export default function App() {
             })}
             <div ref={bottomRef} />
           </div>
-          <form className="composer-wrap" onSubmit={sendMessage}>
+          <form className={`composer-wrap ${isDraggingFile ? "composer-dragging" : ""}`} onSubmit={sendMessage} onDragEnter={e => { e.preventDefault(); if (e.dataTransfer.types.includes("Files")) setIsDraggingFile(true); }} onDragOver={e => { e.preventDefault(); if (e.dataTransfer.types.includes("Files")) setIsDraggingFile(true); }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDraggingFile(false); }} onDrop={e => { e.preventDefault(); setIsDraggingFile(false); const dropped = e.dataTransfer.files?.[0]; if (dropped && /^(image|video)\//.test(dropped.type)) setFile(dropped); else if (dropped) notify("Choose an image or video to attach."); }}>
             {replyTo && <div className="reply-composer"><span className="reply-composer-icon"><Reply size={15} /></span><div><small>REPLYING TO {replyTo.sender_id === userId ? "YOURSELF" : (replyTo.sender?.display_name || "MESSAGE").toUpperCase()}</small><b>{replyTo.deleted_for_everyone ? "This message was deleted" : replyTo.content || (replyTo.media_url ? "Attachment" : "Message")}</b></div><button type="button" className="icon-button" aria-label="Cancel reply" onClick={() => setReplyTo(null)}><X size={16} /></button></div>}
             {file && <div className="attachment-preview-card">
               <div className="attachment-preview-icon">{file.type.startsWith("audio/") ? <Mic size={19} /> : file.type.startsWith("video/") ? <Video size={19} /> : <ImageIcon size={19} />}</div>
@@ -1362,7 +1394,8 @@ export default function App() {
         })()}
       </div>
     </Modal>}
-    {profileOpen && <Modal title="Your profile" onClose={() => setProfileOpen(false)}>
+    {profileOpen && <Modal title="Your profile & preferences" onClose={() => setProfileOpen(false)}>
+
       <form className="modal-form" onSubmit={saveProfile}>
         <div className="profile-preview"><Avatar profile={{ ...profile, display_name: profileName }} size="lg" /><div><b>{profileName || profile.display_name}</b><small>@{profileUsername || profile.username}</small></div></div>
         <label>Display name<input className="input" value={profileName} onChange={e => setProfileName(e.target.value)} required /></label>
@@ -1370,6 +1403,16 @@ export default function App() {
         <label>Profile picture<input className="input file-input" type="file" accept="image/*" onChange={e => setProfileFile(e.target.files?.[0] || null)} /></label>
         <button className="button primary full" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button>
       </form>
+      <section className="sound-preferences" aria-label="Sound preferences">
+        <div className="sound-preferences-heading"><div><b>Sound effects</b><small>Little sounds for your conversations</small></div>
+          <label className="sound-toggle"><input type="checkbox" checked={soundSettings.enabled} onChange={e => setSoundSettings(prev => ({ ...prev, enabled: e.target.checked }))} /><span>Enabled</span></label>
+        </div>
+        <label className="sound-option"><span><b>Sent messages</b><small>A soft pop when your message is sent</small></span><input type="checkbox" checked={soundSettings.sent} disabled={!soundSettings.enabled} onChange={e => setSoundSettings(prev => ({ ...prev, sent: e.target.checked }))} /></label>
+        <label className="sound-option"><span><b>Reactions</b><small>A cheerful tone when you react</small></span><input type="checkbox" checked={soundSettings.reactions} disabled={!soundSettings.enabled} onChange={e => setSoundSettings(prev => ({ ...prev, reactions: e.target.checked }))} /></label>
+        <label className="sound-option"><span><b>Notifications</b><small>Sound for messages in other chats or while away</small></span><input type="checkbox" checked={soundSettings.notifications} disabled={!soundSettings.enabled} onChange={e => setSoundSettings(prev => ({ ...prev, notifications: e.target.checked }))} /></label>
+        <button type="button" className="button secondary full" onClick={() => playSound("notification")}>Preview notification sound</button>
+        <p className="tiny muted">Preferences are saved on this device. Your browser may require one interaction before sounds can play.</p>
+      </section>
     </Modal>}
 
     {forwardingMessage && <Modal title="Forward message" onClose={() => { setForwardingMessage(null); setForwardTargetId(""); }}>
@@ -1378,8 +1421,9 @@ export default function App() {
           <div className="forward-preview-heading"><Forward size={14} /><span>FORWARDING MESSAGE</span></div>
           <div className="forward-preview-content">
             {forwardingMessage.media_type?.startsWith("image/") && (forwardingMessage.signed_media_url || forwardingMessage.media_url) && <img src={forwardingMessage.signed_media_url || forwardingMessage.media_url || ""} alt="Attachment preview" />}
-            <div className="forward-preview-icon">{forwardingMessage.media_type?.startsWith("audio/") ? <Mic size={20} /> : forwardingMessage.media_type?.startsWith("video/") ? <Video size={20} /> : <MessageCircle size={20} />}</div>
-            <div><b>{forwardingMessage.content || (forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video attachment" : "Photo attachment")}</b><small>{forwardingMessage.media_type?.startsWith("audio/") ? "Audio message" : forwardingMessage.media_type?.startsWith("video/") ? "Video" : forwardingMessage.media_type?.startsWith("image/") ? "Photo" : "Text message"} · Original message stays in its chat</small></div>
+            <div className="forward-preview-main"><div className="forward-preview-icon">{forwardingMessage.media_type?.startsWith("audio/") ? <Mic size={20} /> : forwardingMessage.media_type?.startsWith("video/") ? <Video size={20} /> : <MessageCircle size={20} />}</div><div><b>{forwardingMessage.content || (forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video attachment" : forwardingMessage.media_type?.startsWith("image/") ? "Photo attachment" : "Message")}</b><small>{forwardingMessage.sender?.display_name || "Original sender"} · {forwardingMessage.media_type?.startsWith("audio/") ? "Voice message" : forwardingMessage.media_type?.startsWith("video/") ? "Video" : forwardingMessage.media_type?.startsWith("image/") ? "Photo" : "Text message"}</small></div></div>
+            {forwardingMessage.media_type?.startsWith("audio/") && (forwardingMessage.signed_media_url || forwardingMessage.media_url) && <AudioMessagePlayer src={forwardingMessage.signed_media_url || forwardingMessage.media_url || ""} />}
+            <small className="forward-preview-footnote">The original message remains in its conversation.</small>
           </div>
         </div>
         <label>Choose a conversation

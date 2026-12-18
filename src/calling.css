@@ -1,62 +1,78 @@
-/* Oye Sun — audio/video calling */
+/* Oye Sun! calling — warm adda palette, chunky ink outlines, comic energy. */
 .oye-call-slot{display:contents}
-.oye-call-buttons{display:flex;align-items:center;gap:3px;flex:none}
-.oye-call-buttons .icon-button{color:#84dfbc}
-.oye-call-buttons .icon-button:hover{background:#204638;color:#c8ffe7}
-.oye-call-overlay{position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse at 50% 28%,#26365b 0,#0a1020 68%);display:grid;place-items:center;padding:22px}
-.oye-call-card{width:min(100%,390px);display:flex;flex-direction:column;align-items:center;text-align:center;padding:34px 24px;border:1px solid #ffffff1c;background:#111b30ef;border-radius:26px;box-shadow:0 35px 110px #0009;backdrop-filter:blur(20px);position:relative;z-index:2}
-.oye-call-avatar{width:108px;height:108px;border-radius:38px;background:linear-gradient(145deg,#7d72ef,#28a58f);display:grid;place-items:center;font-size:43px;font-weight:900;box-shadow:0 18px 55px #6559d955;margin-bottom:23px;color:#fff}
-.oye-call-kicker{font-size:10px;letter-spacing:2px;color:#a99eff;font-weight:900}
-.oye-call-card h2{font-size:27px;margin:9px 0 3px;color:#f6f7ff}
-.oye-call-card p{font-size:12px;color:#a2aec7;margin:0 0 27px;max-width:280px;line-height:1.5}
-.oye-call-controls{display:flex;align-items:center;justify-content:center;gap:15px}
-.oye-call-control{width:54px;height:54px;border:1px solid #ffffff20;border-radius:50%;background:#ffffff15;color:#eff3ff;display:grid;place-items:center;transition:transform .16s ease,background .16s ease}
-.oye-call-control:hover{transform:translateY(-2px);background:#ffffff28}
-.oye-call-control svg{width:21px;height:21px}
-.oye-call-control.is-muted{background:#65728d;color:#fff}
-.oye-call-control.is-decline{background:#e64f66;border-color:#e64f66;color:white}
-.oye-call-control.is-accept{background:#2ab77e;border-color:#2ab77e;color:white}
-.oye-call-video{background:#060a12}
-.oye-call-stage{position:absolute;inset:0;overflow:hidden;background:#080d19}
-.oye-call-remote{width:100%;height:100%;object-fit:cover}
-.oye-call-local{position:absolute;right:22px;top:22px;width:min(27vw,220px);aspect-ratio:3/4;object-fit:cover;border:2px solid #ffffff55;border-radius:16px;transform:scaleX(-1);background:#1a2238}
-.oye-call-peer-label{position:absolute;left:24px;top:24px;padding:8px 12px;border-radius:99px;background:#0008;color:white;font-size:12px}
-.oye-call-video .oye-call-card{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);width:min(92%,460px);padding:17px 20px;background:#0d1628ed}
-.oye-call-video .oye-call-avatar{display:none}
-.oye-call-video .oye-call-card h2{font-size:18px}
-.oye-call-video .oye-call-card p{margin-bottom:14px}
-.oye-call-error{position:fixed;z-index:101;bottom:20px;left:50%;transform:translateX(-50%);max-width:min(92vw,520px);display:flex;align-items:center;gap:12px;padding:12px 15px;border-radius:12px;border:1px solid #e36b7b66;background:#281b2a;color:#ffdce1;font-size:12px;box-shadow:0 12px 45px #0008}
-.oye-call-error button{border:0;background:none;color:inherit;font-size:18px}
-@media(max-width:850px){.oye-call-buttons{gap:0}.oye-call-buttons .icon-button{width:31px;height:34px}}
-@media(max-width:650px){
-  .oye-call-overlay{padding:12px}
-  .oye-call-card{padding:27px 18px}
-  .oye-call-controls{gap:12px}
-  .oye-call-control{width:49px;height:49px}
-  .oye-call-local{right:12px;top:14px;width:30vw}
-  .oye-call-peer-label{left:12px;top:14px}
-  .oye-call-video .oye-call-card{bottom:14px}
-}
-
-.oye-call-history-backdrop{position:fixed;inset:0;z-index:110;background:#050914b8;backdrop-filter:blur(8px);display:grid;place-items:center;padding:18px}
-.oye-call-history{width:min(100%,460px);max-height:min(78vh,620px);overflow:auto;border:1px solid #ffffff1c;border-radius:22px;background:#111b30;color:#f6f7ff;box-shadow:0 30px 100px #0009;padding:22px}
-.oye-call-history header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
-.oye-call-history header h2{font-size:23px;margin:5px 0 2px}
-.oye-call-history header p{font-size:12px;color:#9eabc4;margin:0}
-.oye-call-history header button{width:34px;height:34px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff0c;color:#e8edff;display:grid;place-items:center}
+.oye-call-buttons{display:flex;align-items:center;gap:7px;flex:none}
+.oye-call-buttons .icon-button{width:38px;height:38px;border:2px solid #28251f;border-radius:13px;background:#ffd34f;color:#28251f;box-shadow:2px 3px 0 #28251f}
+.oye-call-buttons .icon-button:nth-child(2){background:#f47761}
+.oye-call-buttons .icon-button:nth-child(3){background:#83dfc2}
+.oye-call-buttons .icon-button:hover{transform:translate(-1px,-1px);box-shadow:3px 4px 0 #28251f;color:#28251f}
+.oye-call-buttons .icon-button:disabled{opacity:.45;box-shadow:none;transform:none}
+.oye-call-overlay{--ink:#28251f;--cream:#fff8e9;--paper:#fffdf6;--haldi:#ffd34f;--tomato:#f47761;--teal:#087f78;--mint:#83dfc2;position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;padding:24px;background:#fff4d8;color:var(--ink);isolation:isolate;font-family:'Nunito',sans-serif}
+.oye-call-overlay:before,.oye-call-overlay:after{content:"";position:absolute;z-index:-1;border:3px solid var(--ink);border-radius:50%;pointer-events:none}
+.oye-call-overlay:before{width:340px;height:340px;left:-130px;top:-150px;background:var(--haldi);box-shadow:8px 9px 0 var(--ink)}
+.oye-call-overlay:after{width:260px;height:260px;right:-100px;bottom:-115px;background:var(--mint);box-shadow:7px 8px 0 var(--ink)}
+.oye-call-card{position:relative;z-index:2;width:min(100%,410px);display:flex;flex-direction:column;align-items:center;padding:30px 28px 27px;text-align:center;border:3px solid var(--ink);border-radius:30px;background:var(--paper);box-shadow:9px 10px 0 var(--ink)}
+.oye-call-card:before{content:"";position:absolute;top:-15px;right:28px;width:29px;height:29px;background:var(--tomato);border:3px solid var(--ink);border-radius:9px;transform:rotate(13deg)}
+.oye-call-avatar{position:relative;display:grid;place-items:center;width:112px;height:112px;margin:0 0 18px;border:3px solid var(--ink);border-radius:35px;background:var(--haldi);color:var(--ink);font-family:'Bungee',sans-serif;font-size:43px;box-shadow:5px 6px 0 var(--ink)}
+.oye-call-avatar:after{content:"";position:absolute;right:-12px;bottom:-8px;width:27px;height:27px;border:3px solid var(--ink);border-radius:50%;background:var(--tomato)}
+.oye-call-kicker{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:2px solid var(--ink);border-radius:999px;background:var(--mint);color:var(--ink);font:10px 'Bungee',sans-serif;letter-spacing:1px}
+.oye-call-kicker:before{content:"";width:7px;height:7px;border:1.5px solid var(--ink);border-radius:50%;background:var(--tomato)}
+.oye-call-card h2{margin:13px 0 4px;color:var(--ink);font:clamp(23px,4vw,30px)/1.12 'Bungee',sans-serif;letter-spacing:.1px;overflow-wrap:anywhere}
+.oye-call-card p{max-width:290px;margin:0 0 25px;color:#665d4f;font-size:13px;font-weight:800;line-height:1.55}
+.oye-call-controls{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.oye-call-control{display:grid;place-items:center;width:57px;height:57px;border:3px solid var(--ink);border-radius:19px;background:#f5eddd;color:var(--ink);box-shadow:4px 5px 0 var(--ink);transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+.oye-call-control:hover{transform:translate(-2px,-2px);box-shadow:6px 7px 0 var(--ink);filter:brightness(1.03)}
+.oye-call-control:active{transform:translate(2px,2px);box-shadow:1px 2px 0 var(--ink)}
+.oye-call-control svg{width:22px;height:22px;stroke-width:2.7}
+.oye-call-control.is-muted{background:var(--haldi);color:var(--ink)}
+.oye-call-control.is-decline{background:var(--tomato);color:#fff;border-radius:20px}
+.oye-call-control.is-accept{background:var(--teal);color:#fff;border-radius:20px}
+.oye-call-control.is-accept:hover{background:#096c66}
+.oye-call-video{display:block;padding:0;background:#28251f;color:#fff}
+.oye-call-video:before,.oye-call-video:after{display:none}
+.oye-call-stage{position:absolute;inset:0;overflow:hidden;background:#28251f}
+.oye-call-remote{display:block;width:100%;height:100%;object-fit:cover;background:#28251f}
+.oye-call-local{position:absolute;right:25px;top:25px;width:min(25vw,210px);aspect-ratio:3/4;object-fit:cover;border:3px solid #fff8e9;border-radius:22px;transform:scaleX(-1);background:#4b453a;box-shadow:5px 6px 0 #28251f}
+.oye-call-peer-label{position:absolute;left:22px;top:22px;display:inline-flex;align-items:center;gap:8px;max-width:calc(100vw - 270px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:9px 14px;border:2px solid #28251f;border-radius:13px;background:#fff8e9;color:#28251f;font:12px 'Bungee',sans-serif;box-shadow:3px 4px 0 #28251f}
+.oye-call-video .oye-call-peer-label:before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#087f78;border:1px solid #28251f}
+.oye-call-video .oye-call-card{position:absolute;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92%,510px);padding:15px 20px 17px;border:3px solid #28251f;border-radius:25px;background:#fff8e9;color:#28251f;box-shadow:7px 8px 0 #28251f}
+.oye-call-video .oye-call-card:before{display:none}
+.oye-call-video .oye-call-kicker{padding:4px 9px;font-size:9px}
+.oye-call-video .oye-call-card h2{font-size:19px;margin:8px 0 2px}
+.oye-call-video .oye-call-card p{margin:0 0 12px;font-size:12px}
+.oye-call-video .oye-call-controls{gap:11px}
+.oye-call-video .oye-call-control{width:49px;height:49px;border-radius:16px;box-shadow:3px 4px 0 #28251f}
+.oye-call-video .oye-call-control:hover{box-shadow:5px 6px 0 #28251f}
+.oye-call-error,.oye-call-notice{position:fixed;z-index:120;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:min(92vw,520px);padding:13px 16px;border:2px solid #28251f;border-radius:15px;background:#fff8e9;color:#28251f;box-shadow:4px 5px 0 #28251f;font:800 12px/1.45 'Nunito',sans-serif}
+.oye-call-error{background:#ffb3a5}
+.oye-call-error button,.oye-call-notice button{flex:none;border:0;background:transparent;color:inherit;font-size:21px;line-height:1}
+.oye-call-notice{left:auto;right:22px;transform:none;background:#83dfc2}
+.oye-call-notice button{margin-left:3px}
+.oye-call-history-backdrop{position:fixed;inset:0;z-index:110;display:grid;place-items:center;padding:18px;background:#28251f99;backdrop-filter:blur(5px)}
+.oye-call-history{width:min(100%,470px);max-height:min(80vh,640px);overflow:auto;padding:23px;border:3px solid #28251f;border-radius:25px;background:#fff8e9;color:#28251f;box-shadow:8px 9px 0 #28251f;font-family:'Nunito',sans-serif}
+.oye-call-history header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:17px}
+.oye-call-history header h2{margin:7px 0 3px;font:22px 'Bungee',sans-serif}
+.oye-call-history header p{margin:0;color:#756b5c;font-size:12px;font-weight:800}
+.oye-call-history header button{display:grid;place-items:center;width:36px;height:36px;border:2px solid #28251f;border-radius:11px;background:#ffd34f;color:#28251f;box-shadow:2px 3px 0 #28251f}
 .oye-call-history ul{list-style:none;margin:0;padding:0}
-.oye-call-history li{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #ffffff12}
-.oye-call-history-icon{width:38px;height:38px;flex:none;border-radius:13px;background:#1b473a;color:#80e0b8;display:grid;place-items:center}
-.oye-call-history-icon.is-missed{background:#482735;color:#ff8799}
+.oye-call-history li{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1.5px dashed #c9bda8}
+.oye-call-history-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border:2px solid #28251f;border-radius:13px;background:#83dfc2;color:#28251f}
+.oye-call-history-icon.is-missed{background:#ffb3a5}
 .oye-call-history-detail{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
-.oye-call-history-detail strong{font-size:13px}
-.oye-call-history-detail span,.oye-call-history time{font-size:11px;color:#9eabc4}
+.oye-call-history-detail strong{font-size:13px;font-weight:900}
+.oye-call-history-detail span,.oye-call-history time{font-size:11px;color:#756b5c;font-weight:700}
 .oye-call-history time{white-space:nowrap}
-.oye-call-history-empty,.oye-call-history-error{padding:24px 8px;text-align:center;font-size:13px;color:#aab6cc}
-.oye-call-history-error{color:#ff9cab}
-@media(max-width:650px){.oye-call-history{padding:18px;border-radius:18px}.oye-call-history li{gap:9px}.oye-call-history time{font-size:10px}}
-
-.oye-call-notice{position:fixed;z-index:120;right:22px;bottom:22px;max-width:min(90vw,390px);display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid #ffffff24;border-radius:15px;background:#17233a;color:#f3f6ff;box-shadow:0 18px 55px #0008;font-size:13px;line-height:1.45;animation:oye-call-notice-in .2s ease-out}
-.oye-call-notice button{flex:none;border:0;background:transparent;color:#c7d0e4;font-size:20px;line-height:1}
-@keyframes oye-call-notice-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@media(max-width:650px){.oye-call-notice{right:12px;bottom:12px;left:12px;max-width:none}}
+.oye-call-history-empty,.oye-call-history-error{padding:24px 8px;text-align:center;font-size:13px;color:#756b5c;font-weight:800}
+.oye-call-history-error{color:#bd3d32}
+@media(max-width:650px){
+ .oye-call-buttons{gap:4px}.oye-call-buttons .icon-button{width:34px;height:34px}
+ .oye-call-overlay{padding:18px 14px}.oye-call-overlay:before{width:230px;height:230px;left:-115px;top:-120px}.oye-call-overlay:after{width:190px;height:190px;right:-95px;bottom:-100px}
+ .oye-call-card{padding:27px 19px 23px;border-radius:25px;box-shadow:6px 7px 0 #28251f}
+ .oye-call-avatar{width:96px;height:96px;border-radius:30px;font-size:37px}.oye-call-controls{gap:12px}.oye-call-control{width:52px;height:52px;border-radius:17px}
+ .oye-call-local{right:12px;top:14px;width:29vw;border-radius:15px}.oye-call-peer-label{left:12px;top:14px;max-width:calc(100vw - 150px);font-size:10px;padding:7px 9px}
+ .oye-call-video .oye-call-card{bottom:max(13px,env(safe-area-inset-bottom));width:calc(100% - 24px);padding:12px 12px 14px;border-radius:20px}
+ .oye-call-video .oye-call-card h2{font-size:16px}.oye-call-video .oye-call-control{width:45px;height:45px;border-radius:14px}
+ .oye-call-history{padding:18px;border-radius:20px}.oye-call-history li{gap:9px}.oye-call-history time{font-size:10px}
+ .oye-call-notice{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));width:auto;max-width:none}
+ .oye-call-error{bottom:max(12px,env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:520px}
+}
+@media(prefers-reduced-motion:reduce){.oye-call-control,.oye-call-buttons .icon-button{transition:none}}
