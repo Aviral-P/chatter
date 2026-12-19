@@ -25,10 +25,35 @@ type Props = {
   enabled: boolean;
 };
 
-const ICE_SERVERS: RTCIceServer[] = [
+const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" }
 ];
+
+let cachedIceServers: RTCIceServer[] | null = null;
+let cachedIceServersUntil = 0;
+
+async function getIceServers(): Promise<RTCIceServer[]> {
+  if (cachedIceServers && Date.now() < cachedIceServersUntil) return cachedIceServers;
+
+  try {
+    const { data, error } = await requireSupabase().functions.invoke("turn-credentials");
+    if (error) throw error;
+    if (!Array.isArray(data?.iceServers) || data.iceServers.length === 0) {
+      throw new Error("TURN credentials are not configured.");
+    }
+
+    cachedIceServers = [...data.iceServers, ...FALLBACK_ICE_SERVERS];
+    const ttlSeconds = Number(data.ttlSeconds) || 300;
+    cachedIceServersUntil = Date.now() + Math.max(30, ttlSeconds - 60) * 1000;
+    return cachedIceServers;
+  } catch (error) {
+    console.warn("[Oye Sun calling] TURN credentials unavailable; using STUN fallback.", error);
+    cachedIceServers = null;
+    cachedIceServersUntil = 0;
+    return FALLBACK_ICE_SERVERS;
+  }
+}
 
 function CallOverlay({
   call, incoming, peerName, status, elapsed, localStream, remoteStream,
@@ -315,8 +340,8 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     }, restartAttemptsRef.current === 0 ? 2500 : 1500);
   }, [sendSignal]);
 
-  const createPeer = useCallback((stream: MediaStream) => {
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  const createPeer = useCallback((stream: MediaStream, iceServers: RTCIceServer[]) => {
+    const pc = new RTCPeerConnection({ iceServers });
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
     pc.ontrack = event => {
       // Build a fresh stream snapshot for each arriving track. Some browsers deliver
@@ -541,7 +566,10 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     setError("");
     busyRef.current = true;
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === "video" });
+      const [media, iceServers] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({ audio: true, video: kind === "video" }),
+        getIceServers()
+      ]);
       localRef.current = media;
       setLocalStream(media);
       const { data, error: insertError } = await requireSupabase().from("calls").insert({
@@ -555,7 +583,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       setIncoming(false);
       setStatus("Ringing…");
       await subscribeToCall(row);
-      createPeer(media);
+      createPeer(media, iceServers);
       // The callee may accept while our private channel is still connecting.
       const { data: fresh } = await requireSupabase().from("calls").select("status").eq("id", row.id).maybeSingle();
       if (fresh?.status === "accepted") {
@@ -590,7 +618,10 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
     setError("");
     let accepted = false;
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ audio: true, video: row.kind === "video" });
+      const [media, iceServers] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({ audio: true, video: row.kind === "video" }),
+        getIceServers()
+      ]);
       localRef.current = media;
       setLocalStream(media);
       const { data, error: updateError } = await requireSupabase().from("calls")
@@ -603,7 +634,7 @@ export default function CallManager({ userId, conversationId, peerId, peerName, 
       setIncoming(false);
       incomingRef.current = false;
       setStatus("Connecting…");
-      createPeer(media);
+      createPeer(media, iceServers);
       await sendSignal("call-accepted", {});
     } catch (acceptError) {
       setError(acceptError instanceof Error ? acceptError.message : "Could not accept the call. Check media permissions.");
