@@ -9,7 +9,7 @@ grant update (status) on table public.friendships to authenticated;
 revoke update (
   id, conversation_id, sender_id, content, media_url, media_type,
   deleted_for_everyone, created_at, reply_to_id, edited_at,
-  forwarded_from, media_path, is_system
+  forwarded_from, media_path
 ) on table public.messages from authenticated;
 
 -- The client currently supports editing message text and deleting a message
