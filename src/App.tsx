@@ -312,6 +312,34 @@ export default function App() {
     return () => document.removeEventListener("pointerdown", closeOnOutsideTap);
   }, [reactionPickerFor]);
   useEffect(() => {
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      const height = viewport?.height ?? window.innerHeight;
+      document.documentElement.style.setProperty("--app-vh", `${height}px`);
+      document.documentElement.style.setProperty("--keyboard-inset", `${Math.max(0, window.innerHeight - height - (viewport?.offsetTop ?? 0))}px`);
+    };
+    updateViewport();
+    viewport?.addEventListener("resize", updateViewport);
+    viewport?.addEventListener("scroll", updateViewport);
+    window.addEventListener("resize", updateViewport);
+    return () => {
+      viewport?.removeEventListener("resize", updateViewport);
+      viewport?.removeEventListener("scroll", updateViewport);
+      window.removeEventListener("resize", updateViewport);
+      document.documentElement.style.removeProperty("--app-vh");
+      document.documentElement.style.removeProperty("--keyboard-inset");
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!replyTo && !forwardingMessage) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.querySelector(".composer-wrap")?.scrollIntoView({ block: "end", behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [replyTo, forwardingMessage]);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("chatter-theme", theme); } catch { /* storage may be unavailable */ }
   }, [theme]);
