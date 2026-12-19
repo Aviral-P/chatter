@@ -1,11 +1,13 @@
 -- Restrict authenticated UPDATE privileges to fields used by the current UI.
--- RLS continues to decide which rows a user may update; column grants prevent
--- changing ownership, conversation routing, identifiers, or creation metadata.
+-- Revoke table-level UPDATE first; column-level revokes alone cannot override
+-- a table-level grant. RLS still decides which rows a user may update.
 
+revoke update on table public.friendships from authenticated;
 revoke update (id, requester_id, addressee_id, status, created_at)
   on table public.friendships from authenticated;
 grant update (status) on table public.friendships to authenticated;
 
+revoke update on table public.messages from authenticated;
 revoke update (
   id, conversation_id, sender_id, content, media_url, media_type,
   deleted_for_everyone, created_at, reply_to_id, edited_at,
