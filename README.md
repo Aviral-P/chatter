@@ -59,7 +59,9 @@ Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to Vercel Project → Setti
 
 ## Important notes
 - Browser calling needs HTTPS (or localhost) and microphone/camera permissions.
-- The current WebRTC setup uses public STUN servers only. Some mobile-carrier, office and restrictive NAT networks require a TURN relay; configure a TURN provider with short-lived credentials before treating calls as production-ready. Never commit permanent TURN credentials or put service secrets in Vite environment variables.
+- Calling requests short-lived TURN credentials from the authenticated `turn-credentials` Supabase Edge Function. If TURN is not configured or the function is unavailable, the app safely falls back to public STUN servers; calls may fail on restrictive mobile-carrier, office and symmetric-NAT networks.
+- To enable TURN, provision a TURN service that supports the coturn REST/shared-secret credential mechanism, then set the Supabase Edge Function secrets `TURN_URLS` (comma-separated `turn:`/`turns:` URLs) and `TURN_SHARED_SECRET` (the shared secret configured on that TURN service). Deploy `supabase/functions/turn-credentials/index.ts` as the `turn-credentials` function with JWT verification enabled. The function issues user-bound credentials that expire after 10 minutes. Never put the shared secret in Vite variables, client code or Git.
+- Configure the TURN provider to accept the same shared-secret authentication mechanism and allow the required UDP/TCP/TLS listener ports. Keep the TURN service's usage limits and abuse controls enabled. Never commit permanent TURN credentials or put service secrets in Vite environment variables.
 - Calls currently support one-to-one direct conversations. Group calling and OS-level push notifications are not included in this first version.
 - This is not end-to-end encrypted. Supabase TLS and database access policies are not E2EE.
 - Auth sessions persist in each user's browser. Each friend must authenticate once on their own device/browser.
